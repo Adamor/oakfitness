@@ -1,6 +1,6 @@
 # Oak Fitness check-in app
 
-Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; this is **Step 2**: skeleton, email sign-in links, and the three roles.
+Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; Steps 2 and 3 are done: skeleton, email sign-in links, the three roles, and the database with its access rules.
 
 ## What's here
 
@@ -11,7 +11,9 @@ Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; thi
 | `src/app/(client)/…` | Client screens (Check-in, My plan, History, Food list) with the bottom tab bar. Clients only. |
 | `src/app/(staff)/…` | Coach screens (Check-ins, Clients, Plans) and admin-only Team, with the dark top nav. |
 | `src/lib/auth.ts` | `getProfile()`, `requireRole()`, and where each role lands. |
-| `supabase/migrations/` | `profiles` table, the `client`/`coach`/`admin` roles, and row-level security. |
+| `supabase/migrations/` | All twelve tables from SPEC.md, the `client`/`coach`/`admin` roles, row-level security, and the private `progress-photos` bucket. |
+| `supabase/seed.sql` | Dev-only test data: Arthur and Phil (admins), Ella, Alyssa and Grisselle (coaches), and the five sample clients. Admin emails are placeholders. |
+| `supabase/tests/rls.test.mjs` | Access-rule tests on an in-memory Postgres. Run `npm run test:db`. |
 | `supabase/templates/magic-link.html` | The sign-in email. |
 | `public/brand/` | Oak logo and icon, cut from the canvas screenshots. Replace with the original logo files when you have them. |
 
@@ -32,6 +34,20 @@ Colors live in `src/app/globals.css` as `oak-*` Tailwind colors (`bg-oak-olive`,
    Coaches: same, with `role = 'coach'`. Clients are `client` by default; assign a coach with `coach_id`.
 
 The Team screen (Step 7) will replace step 5.
+
+## Step 3: database (dev project)
+
+Paste the three `supabase/migrations/20261129100*.sql` files, then `supabase/seed.sql` (with the admin emails filled in), into oak-checkin-dev's SQL Editor and run. Never run `seed.sql` on prod. At launch, run only the migrations on prod.
+
+Who can see what, enforced in the database:
+
+| | Reads | Writes |
+| --- | --- | --- |
+| Client | Own profile, check-ins, photos, intake, and **live** diet plan and program; the food library | Sends and edits own check-ins until reviewed; adds own photos; logs performance and date done on own live program |
+| Coach | Their assigned clients' records, every plan version | Replies to and reviews check-ins, builds plans and programs, intake; adds foods |
+| Admin | Everything | Everything, including reassigning coaches and deleting check-ins |
+
+Saving a plan as live archives the client's previous live plan (kept, not deleted). Photos live at `progress-photos/<client id>/<check-in id>/<file>`.
 
 ## Run it locally
 

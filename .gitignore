@@ -41,3 +41,6 @@ yarn-error.log*
 next-env.d.ts
 
 !.env.example
+
+# local copies of SQL with real email addresses
+supabase/*.local.sql
