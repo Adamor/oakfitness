@@ -1,0 +1,66 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireRole } from "@/lib/auth";
+import { FIVE_REP_MAX_LIFTS, MOBILITY_TESTS } from "@/lib/intake";
+import { createClient } from "@/lib/supabase/server";
+
+export type IntakeState = { status: "idle" | "saved" | "error"; message?: string };
+
+const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim() || null;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Saves the client's standing info and their intake assessment (the Overview tab). */
+export async function saveIntake(_prev: IntakeState, f: FormData): Promise<IntakeState> {
+  await requireRole("coach", "admin");
+  const clientId = String(f.get("client_id") ?? "");
+  const intakeId = text(f, "intake_id");
+  const supabase = await createClient();
+
+  const startDate = text(f, "start_date");
+  const status = f.get("status") === "paused" ? "paused" : "active";
+  // Row-level security: only this client's coach or an admin can write these.
+  const client = await supabase
+    .from("clients")
+    .update({
+      start_date: startDate && DATE.test(startDate) ? startDate : null,
+      initial_goals: text(f, "initial_goals"),
+      injuries: text(f, "injuries"),
+      status,
+    })
+    .eq("id", clientId)
+    .select("id")
+    .maybeSingle();
+  if (client.error || !client.data) {
+    if (client.error) console.error("saveIntake client:", client.error.message);
+    return { status: "error", message: "Couldn't save. You may not be this client's coach." };
+  }
+
+  const pick = (names: readonly string[], prefix: string) =>
+    Object.fromEntries(names.map((n) => [n, text(f, `${prefix}:${n}`)]).filter(([, v]) => v));
+  const assessedOn = text(f, "assessed_on");
+  const intake = {
+    client_id: clientId,
+    assessed_on: assessedOn && DATE.test(assessedOn) ? assessedOn : new Date().toISOString().slice(0, 10),
+    primary_goal: text(f, "primary_goal"),
+    injuries_considerations: text(f, "injuries_considerations"),
+    program_thoughts: text(f, "program_thoughts"),
+    summary: text(f, "summary"),
+    body_composition_notes: text(f, "body_composition_notes"),
+    mobility_summary: text(f, "mobility_summary"),
+    mobility_results: pick([...MOBILITY_TESTS.passive, ...MOBILITY_TESTS.active], "mobility"),
+    five_rep_maxes: pick(FIVE_REP_MAX_LIFTS, "max"),
+  };
+  const res = intakeId
+    ? await supabase.from("intake_assessments").update(intake).eq("id", intakeId).eq("client_id", clientId)
+    : await supabase.from("intake_assessments").insert(intake);
+  if (res.error) {
+    console.error("saveIntake:", res.error.message);
+    return { status: "error", message: "Saved the client's details, but not the assessment. Try again." };
+  }
+
+  revalidatePath(`/coach/clients/${clientId}`);
+  revalidatePath(`/coach/clients/${clientId}/intake`);
+  revalidatePath("/coach/clients");
+  return { status: "saved", message: "Saved." };
+}

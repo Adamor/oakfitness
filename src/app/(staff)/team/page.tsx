@@ -1,16 +1,66 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/coming-soon";
 import { StaffPageTitle } from "@/components/staff-page";
 import { requireRole } from "@/lib/auth";
+import { clientsMissingCheckIn, isTestAddress } from "@/lib/reminders";
+import { createClient } from "@/lib/supabase/server";
+import { InviteForm, PersonRow, TestReminderButton, type Person } from "./team-ui";
 
 export const metadata: Metadata = { title: "Team" };
 
+const ORDER = { admin: 0, coach: 1, client: 2 } as const;
+
 export default async function TeamPage() {
-  await requireRole("admin");
+  const me = await requireRole("admin");
+  const supabase = await createClient();
+  // Admins see every profile (row-level security).
+  const [{ data: profiles }, { data: clients }, { missing }] = await Promise.all([
+    supabase.from("profiles").select("id, full_name, email, role, coach_id"),
+    supabase.from("clients").select("id, status"),
+    clientsMissingCheckIn(supabase),
+  ]);
+  const status = new Map((clients ?? []).map((c) => [c.id as string, c.status as Person["status"]]));
+  const people: Person[] = (profiles ?? [])
+    .map((p) => ({ id: p.id, name: p.full_name ?? p.email, email: p.email, role: p.role, coach_id: p.coach_id, status: status.get(p.id) ?? null }))
+    .sort((a, b) => ORDER[a.role as keyof typeof ORDER] - ORDER[b.role as keyof typeof ORDER] || a.name.localeCompare(b.name));
+  const coaches = people.filter((p) => p.role !== "client");
+  const remind = missing.filter((m) => !isTestAddress(m.email));
+
   return (
-    <>
-      <StaffPageTitle title="Team" subtitle="Admins only" />
-      <ComingSoon step={7}>Invite clients and staff, and assign each client a coach.</ComingSoon>
-    </>
+    <div className="space-y-6">
+      <StaffPageTitle title="Team" subtitle="Invite clients and staff, change roles, assign coaches" />
+      <InviteForm coaches={coaches} />
+
+      <section className="overflow-x-auto rounded-2xl border border-oak-line bg-white">
+        <table className="w-full min-w-[640px] text-left">
+          <thead className="text-xs font-semibold tracking-wide text-oak-muted uppercase">
+            <tr className="border-b border-oak-line">
+              <th className="px-5 py-3">Person</th>
+              <th className="px-3">Role</th>
+              <th className="px-3">Coach</th>
+              <th className="px-3">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {people.map((p) => (
+              <PersonRow key={p.id} p={p} coaches={coaches} isMe={p.id === me.id} />
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <p className="text-sm text-oak-muted">
+        Pause or restart a client from their Intake page (Clients → the client → Intake and goals). Paused clients get no reminders.
+      </p>
+
+      <section className="space-y-3 rounded-2xl border border-oak-line bg-white p-5">
+        <h2 className="text-xl font-bold">Check-in reminders</h2>
+        <p className="text-oak-muted">
+          Sent automatically on Saturday morning and Sunday evening (Eastern) to active clients who haven&apos;t checked in that week.
+          {remind.length
+            ? ` Right now that would be: ${remind.map((m) => m.name).join(", ")}.`
+            : " Right now that's nobody."}
+        </p>
+        <TestReminderButton />
+      </section>
+    </div>
   );
 }

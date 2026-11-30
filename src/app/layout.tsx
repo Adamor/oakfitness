@@ -7,7 +7,9 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: { default: "Oak Fitness", template: "%s · Oak Fitness" },
   description: "Weekly check-ins, diet and training plans for Oak Fitness clients.",
-  icons: { icon: "/brand/oak-icon.png", apple: "/brand/oak-icon.png" },
+  // Icons come from src/app/icon.png and apple-icon.png; the manifest is src/app/manifest.ts.
+  applicationName: "Oak Fitness",
+  appleWebApp: { capable: true, title: "Oak", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {

@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/sign-in", "/auth/confirm"];
+// /api/cron checks its own secret (Vercel sends it); see src/app/api/cron.
+const PUBLIC_PATHS = ["/sign-in", "/auth/confirm", "/api/cron"];
 
 export async function updateSession(request: NextRequest) {
   // If Supabase fell back to the Site URL, the sign-in link lands on "/?token_hash=…".
