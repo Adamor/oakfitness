@@ -1,0 +1,157 @@
+"use server";
+
+import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { requireRole, type Role } from "@/lib/auth";
+import { sendEmail } from "@/lib/email";
+import { reminderEmail } from "@/lib/reminders";
+import { MISSING_KEY_MESSAGE, adminClient, publicClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { easternDate } from "@/lib/week";
+
+export type TeamState = { status: "idle" | "done" | "error"; message?: string };
+const ROLES: Role[] = ["client", "coach", "admin"];
+
+async function origin() {
+  const h = await headers();
+  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+}
+
+/** Creates an account with its role (and coach), then emails a sign-in link. Admins only. */
+export async function invitePerson(_prev: TeamState, f: FormData): Promise<TeamState> {
+  await requireRole("admin");
+  const email = String(f.get("email") ?? "").trim().toLowerCase();
+  const name = String(f.get("full_name") ?? "").trim();
+  const role = ROLES.find((r) => r === f.get("role")) ?? "client";
+  const coachId = role === "client" ? String(f.get("coach_id") ?? "") || null : null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { status: "error", message: "Enter a valid email address." };
+  if (!name) return { status: "error", message: "Enter their name." };
+
+  const admin = adminClient();
+  if (!admin) return { status: "error", message: MISSING_KEY_MESSAGE };
+
+  const created = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    user_metadata: { full_name: name },
+    // The sign-up trigger reads the role from app metadata, which only the server can set.
+    app_metadata: { role },
+  });
+  if (created.error || !created.data.user) {
+    const exists = /already|registered|exists/i.test(created.error?.message ?? "");
+    if (!exists) console.error("invitePerson:", created.error?.message);
+    return {
+      status: "error",
+      message: exists ? `${email} already has an account. Change their role or coach in the list below.` : "Couldn't create the account. Try again.",
+    };
+  }
+
+  // Coach assignment and start date, as the signed-in admin (row-level security applies).
+  const supabase = await createClient();
+  if (coachId) await supabase.from("profiles").update({ coach_id: coachId }).eq("id", created.data.user.id);
+  if (role === "client") await supabase.from("clients").update({ start_date: easternDate() }).eq("id", created.data.user.id);
+
+  const link = await publicClient().auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: false, emailRedirectTo: `${await origin()}/auth/confirm` },
+  });
+  revalidatePath("/team");
+  if (link.error) {
+    console.error("invite link:", link.error.message);
+    return {
+      status: "done",
+      message: `Added ${name}. The sign-in email didn't go out (${link.error.status === 429 ? "email limit reached" : "email problem"}); they can request one from the sign-in page.`,
+    };
+  }
+  return { status: "done", message: `Added ${name} and emailed them a sign-in link.` };
+}
+
+/** Changes someone's role. Admins only; not your own (so nobody locks themselves out). */
+export async function changeRole(profileId: string, role: Role): Promise<TeamState> {
+  const me = await requireRole("admin");
+  if (profileId === me.id) return { status: "error", message: "You can't change your own role." };
+  if (!ROLES.includes(role)) return { status: "error", message: "Unknown role." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ role, ...(role === "client" ? {} : { coach_id: null }) })
+    .eq("id", profileId);
+  if (error) {
+    console.error("changeRole:", error.message);
+    return { status: "error", message: "Couldn't change the role." };
+  }
+  revalidatePath("/team");
+  return { status: "done" };
+}
+
+/** Assigns (or removes) a client's coach. Admins only. */
+export async function assignCoach(clientId: string, coachId: string | null): Promise<TeamState> {
+  await requireRole("admin");
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update({ coach_id: coachId }).eq("id", clientId).eq("role", "client");
+  if (error) {
+    console.error("assignCoach:", error.message);
+    return { status: "error", message: "Couldn't change the coach." };
+  }
+  revalidatePath("/team");
+  return { status: "done" };
+}
+
+/** Sends the reminder email to the signed-in admin, to see what clients get. */
+export async function sendTestReminder(): Promise<TeamState> {
+  const me = await requireRole("admin");
+  const res = await sendEmail({ to: me.email, ...reminderEmail(me.full_name ?? me.email, `${await origin()}/check-in`) });
+  return res.sent
+    ? { status: "done", message: `Sent a test reminder to ${me.email}.` }
+    : { status: "error", message: res.reason };
+}
+
+/**
+ * Removes a coach or admin from the app. Their clients move to `newCoachId`
+ * first (or are left unassigned if null), then their sign-in account is
+ * deleted, so they can't sign in again. Check-ins they reviewed and plans
+ * they wrote are kept. Admins only; not yourself.
+ */
+export async function removeStaff(profileId: string, newCoachId: string | null): Promise<TeamState> {
+  const me = await requireRole("admin");
+  if (profileId === me.id) return { status: "error", message: "You can't remove yourself." };
+  if (newCoachId === profileId) return { status: "error", message: "Pick someone else to take over their clients." };
+
+  const supabase = await createClient();
+  const { data: person } = await supabase.from("profiles").select("id, role, full_name, email").eq("id", profileId).maybeSingle();
+  if (!person) return { status: "error", message: "That person isn't on the team any more." };
+  if (person.role === "client") return { status: "error", message: "Only coaches and admins can be removed here." };
+
+  const admin = adminClient();
+  if (!admin) return { status: "error", message: MISSING_KEY_MESSAGE };
+
+  if (newCoachId) {
+    const { data: next } = await supabase.from("profiles").select("role").eq("id", newCoachId).maybeSingle();
+    if (!next || next.role === "client") return { status: "error", message: "Their clients can only move to a coach or admin." };
+  }
+  // Hand over their clients first (as the signed-in admin).
+  const moved = await supabase
+    .from("profiles")
+    .update({ coach_id: newCoachId })
+    .eq("coach_id", profileId)
+    .eq("role", "client")
+    .select("id");
+  if (moved.error) {
+    console.error("removeStaff handover:", moved.error.message);
+    return { status: "error", message: "Couldn't move their clients, so nothing was removed." };
+  }
+
+  const { error } = await admin.auth.admin.deleteUser(profileId);
+  if (error) {
+    console.error("removeStaff:", error.message);
+    return { status: "error", message: `Moved their clients, but Supabase wouldn't remove the account: ${error.message}` };
+  }
+  revalidatePath("/team");
+  revalidatePath("/coach/clients");
+  const n = moved.data?.length ?? 0;
+  const name = person.full_name ?? person.email;
+  return {
+    status: "done",
+    message: `Removed ${name}.${n ? ` ${n} client${n > 1 ? "s" : ""} ${newCoachId ? "moved to their new coach" : "now have no coach"}.` : ""}`,
+  };
+}

@@ -76,7 +76,8 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
           ) : (
             <ul className="divide-y divide-oak-line border-t border-oak-line">
               {checkIns.map((ci) => (
-                <li key={ci.id} className="flex justify-between px-5 py-3">
+                <li key={ci.id}>
+                  <Link href={`/coach/check-ins?tab=${ci.reviewed_at ? "reviewed" : "review"}&id=${ci.id}`} className="flex justify-between px-5 py-3 hover:bg-oak-stone">
                   <span>
                     <span className="block font-semibold">Week {ci.week}</span>
                     <span className="text-sm text-oak-muted">{formatSentAt(ci.sent_at)}</span>
@@ -88,6 +89,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                     </span>
                     <span className="text-sm text-oak-muted">{ci.reviewed_at ? "Reviewed" : "To review"}</span>
                   </span>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -95,9 +97,15 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         </section>
       </div>
       <div className="mt-6 flex gap-6">
+        <Link href={`/coach/clients/${c.id}/intake`} className="font-semibold text-oak-olive underline">
+          Intake and goals
+        </Link>
         <Link href={`/coach/plans/${c.id}`} className="font-semibold text-oak-olive underline">
           Diet and program
         </Link>
+        <a href={`/export/${c.id}`} download className="font-semibold text-oak-olive underline">
+          Export to Excel
+        </a>
         <Link href="/coach/clients" className="font-semibold text-oak-olive underline">
           All clients
         </Link>

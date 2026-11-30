@@ -1,0 +1,143 @@
+"use client";
+
+import { useActionState } from "react";
+import { FIVE_REP_MAX_LIFTS, MOBILITY_TESTS } from "@/lib/intake";
+import { saveIntake, type IntakeState } from "./actions";
+
+export type IntakeValues = {
+  clientId: string;
+  start_date: string | null;
+  status: "active" | "paused";
+  initial_goals: string | null;
+  injuries: string | null;
+  intake: {
+    id: string;
+    assessed_on: string;
+    primary_goal: string | null;
+    injuries_considerations: string | null;
+    program_thoughts: string | null;
+    summary: string | null;
+    body_composition_notes: string | null;
+    mobility_summary: string | null;
+    mobility_results: Record<string, string>;
+    five_rep_maxes: Record<string, string>;
+  } | null;
+};
+
+const input =
+  "mt-1 w-full rounded-xl border border-oak-line bg-white px-3 py-2 text-base outline-none focus:border-oak-olive focus:ring-2 focus:ring-oak-olive/20";
+
+export function IntakeForm({ v, today }: { v: IntakeValues; today: string }) {
+  const [state, action, pending] = useActionState<IntakeState, FormData>(saveIntake, { status: "idle" });
+  const i = v.intake;
+
+  return (
+    <form action={action} className="space-y-5">
+      <input type="hidden" name="client_id" value={v.clientId} />
+      {i && <input type="hidden" name="intake_id" value={i.id} />}
+
+      <Section title="Client" hint="Initial goals show at the top of the client's weekly check-in.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Start date">
+            <input type="date" name="start_date" defaultValue={v.start_date ?? ""} className={input} />
+          </Field>
+          <Field label="Status">
+            <select name="status" defaultValue={v.status} className={input}>
+              <option value="active">Active</option>
+              <option value="paused">Paused (no reminders, not counted as missing)</option>
+            </select>
+          </Field>
+        </div>
+        <Field label="Initial goals">
+          <textarea name="initial_goals" rows={2} defaultValue={v.initial_goals ?? ""} className={input} />
+        </Field>
+        <Field label="Injuries">
+          <textarea name="injuries" rows={2} defaultValue={v.injuries ?? ""} className={input} />
+        </Field>
+      </Section>
+
+      <Section title="Summary" hint="The top of the Overview tab in the Excel export.">
+        <Field label="Primary client goal">
+          <textarea name="primary_goal" rows={2} defaultValue={i?.primary_goal ?? ""} className={input} />
+        </Field>
+        <Field label="Injuries / conditions / considerations">
+          <textarea name="injuries_considerations" rows={2} defaultValue={i?.injuries_considerations ?? ""} className={input} />
+        </Field>
+        <Field label="Program thoughts">
+          <textarea name="program_thoughts" rows={2} defaultValue={i?.program_thoughts ?? ""} className={input} />
+        </Field>
+        <Field label="Summary">
+          <textarea name="summary" rows={2} defaultValue={i?.summary ?? ""} className={input} />
+        </Field>
+      </Section>
+
+      <Section title="Intro assessment">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Assessment date">
+            <input type="date" name="assessed_on" defaultValue={i?.assessed_on ?? today} className={input} />
+          </Field>
+        </div>
+        <Field label="Body composition notes">
+          <textarea name="body_composition_notes" rows={2} defaultValue={i?.body_composition_notes ?? ""} className={input} />
+        </Field>
+        <Field label="Mobility summary">
+          <textarea name="mobility_summary" rows={2} defaultValue={i?.mobility_summary ?? ""} className={input} />
+        </Field>
+        <div className="grid gap-6 lg:grid-cols-2">
+          {(["passive", "active"] as const).map((kind) => (
+            <fieldset key={kind} className="space-y-3">
+              <legend className="font-semibold capitalize text-oak-olive">{kind}</legend>
+              {MOBILITY_TESTS[kind].map((test) => (
+                <Field key={test} label={test}>
+                  <input name={`mobility:${test}`} defaultValue={i?.mobility_results?.[test] ?? ""} className={input} />
+                </Field>
+              ))}
+            </fieldset>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Optional 5-rep max assessment" hint="A plain number (225) shows as 225 x 5 in the export.">
+        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {FIVE_REP_MAX_LIFTS.map((lift) => (
+            <Field key={lift} label={lift}>
+              <input name={`max:${lift}`} defaultValue={i?.five_rep_maxes?.[lift] ?? ""} placeholder="e.g. 225" className={input} />
+            </Field>
+          ))}
+        </div>
+      </Section>
+
+      <div className="sticky bottom-4 flex items-center gap-4 rounded-2xl border border-oak-line bg-white/95 p-4 shadow-sm backdrop-blur">
+        <button type="submit" disabled={pending} className="rounded-xl bg-oak-olive px-5 py-2.5 font-semibold text-white disabled:opacity-60">
+          {pending ? "Saving…" : "Save intake"}
+        </button>
+        {state.status !== "idle" && (
+          <span role="status" className={`font-medium ${state.status === "error" ? "text-oak-required" : "text-oak-olive"}`}>
+            {state.message}
+          </span>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-4 rounded-2xl border border-oak-line bg-white p-5">
+      <div>
+        <h2 className="text-xl font-bold">{title}</h2>
+        {hint && <p className="text-sm text-oak-muted">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="text-sm font-semibold">{label}</span>
+      {children}
+    </label>
+  );
+}

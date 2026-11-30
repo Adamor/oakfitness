@@ -1,6 +1,6 @@
 # Oak Fitness check-in app
 
-Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; Steps 2 to 6 are done: skeleton, email sign-in links, the three roles, the database with its access rules, weekly check-ins, diet plans and programs, and the Excel export.
+Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; All seven steps are built: sign-in and roles, the database and access rules, weekly check-ins, diet plans and programs, the Excel export, and the finishing screens, reminders and home-screen install.
 
 ## What's here
 
@@ -12,7 +12,7 @@ Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; Ste
 | `src/app/(staff)/…` | Coach screens (Check-ins, Clients, Plans) and admin-only Team, with the dark top nav. |
 | `src/lib/auth.ts` | `getProfile()`, `requireRole()`, and where each role lands. |
 | `supabase/migrations/` | All twelve tables from SPEC.md, the `client`/`coach`/`admin` roles, row-level security, and the private `progress-photos` bucket. |
-| `supabase/seed.sql` | Dev-only test data: Arthur and Phil (admins), Ella, Alyssa and Grisselle (coaches), and the five sample clients. Admin emails are placeholders. |
+| `supabase/seed.sql` | Dev-only test data: Arthur and Phil (admins), Ella and Alyssa (coaches), and the five sample clients. Admin emails are placeholders. |
 | `supabase/tests/rls.test.mjs` | Access-rule tests on an in-memory Postgres. Run `npm run test:db`. |
 | `supabase/templates/magic-link.html` | The sign-in email. |
 | `public/brand/` | Oak logo and icon, cut from the canvas screenshots. Replace with the original logo files when you have them. |
@@ -72,6 +72,24 @@ Saving a plan as live archives the client's previous live plan (kept, not delete
 - Programming-only clients (diet switched off) get Overview, Program and Check-ins only.
 - `src/lib/export/template.ts` opens the template: its logo drawing (saved by openpyxl) is one ExcelJS can't read, so it's taken out and re-added at the same cell. After saving, a stray `editAs` attribute ExcelJS writes on the logo is removed, so Excel doesn't offer to repair the file.
 - Intake test names live in `src/lib/intake.ts`; the Overview tab reads results by those names.
+
+## Step 7: finishing screens, reminders, install
+
+- **Clients** (`/coach/clients`): who's in this week, who isn't, missed weeks in a row, last check-in. Each client links to **Intake and goals**, **Diet and program** and **Export to Excel**.
+- **Intake** (`/coach/clients/<id>/intake`): start date, active/paused, initial goals (shown on the client's check-in), injuries, and the assessment that fills the Excel Overview tab. Test names live in `src/lib/intake.ts`.
+- **Check-in history** (`/history`) and **Food list** (`/foods`) for clients.
+- **Team** (`/team`, admins): invite someone (creates the account with its role and coach, then emails a sign-in link), change roles, reassign coaches, preview who'd get a reminder, send yourself a test reminder.
+- **Reminders**: `vercel.json` runs `/api/cron/reminders` Saturday 14:00 UTC (9–10am Eastern) and Sunday 23:00 UTC (6–7pm Eastern), only on the Production deployment. Active clients without a check-in since Monday get an email. Test addresses (@example.com) are skipped.
+- **Home screen**: `src/app/manifest.ts`, `src/app/icon.png`, `src/app/apple-icon.png`, `public/icons/`. The emblem was cut from the logo in the Excel template.
+
+**Vercel environment variables for Step 7** (Settings → Environment Variables):
+
+| Name | Preview | Production |
+| --- | --- | --- |
+| `SUPABASE_SERVICE_ROLE_KEY` | oak-checkin-dev's secret key | oak-checkin-prod's secret key |
+| `CRON_SECRET` | – | any long random string |
+| `RESEND_API_KEY` | yes (Step 4) | yes |
+| `EMAIL_FROM` | after the domain is verified | `Oak Fitness <coach@oakfitness.nyc>` or similar |
 
 ## Run it locally
 
