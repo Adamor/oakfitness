@@ -35,7 +35,10 @@ export async function sendSignInLink(
   if (error && error.status === 429) {
     return {
       status: "error",
-      message: "Too many links requested. Wait a minute and try again.",
+      // Supabase limits both how often one address can ask (about a minute)
+      // and how many sign-in emails the whole project sends per hour.
+      message:
+        "Too many sign-in emails were sent recently. Wait a few minutes (up to an hour) and try again.",
     };
   }
   if (error) console.error("signInWithOtp:", error.message);
