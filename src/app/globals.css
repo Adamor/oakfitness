@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* Oak Fitness palette, sampled from the canvas screenshots in design/ */
+@theme {
+  --color-oak-ink: #1c1c1c; /* coach nav, dark cards, primary text */
+  --color-oak-tile: #333333; /* tiles on dark cards */
+  --color-oak-olive: #555a2e; /* primary buttons, active tab, macro text */
+  --color-oak-sage: #8d9159; /* active nav pill, avatar */
+  --color-oak-sage-light: #c9cc9f; /* chart bars, highlights */
+  --color-oak-mist: #d9dbcb; /* photo placeholders */
+  --color-oak-line: #e4e5da; /* borders, segmented controls */
+  --color-oak-stone: #f4f4ef; /* page background, read-only fields */
+  --color-oak-muted: #5f6058; /* secondary text */
+  --color-oak-amber-bg: #fbeedc; /* "Due Sunday", flags */
+  --color-oak-amber: #7a4200;
+  --color-oak-required: #9b1c1c;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-oak-stone);
+  color: var(--color-oak-ink);
+  font-family: var(--font-sans);
+}
