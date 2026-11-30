@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StaffPageTitle } from "@/components/staff-page";
 import { createClient } from "@/lib/supabase/server";
+import { coachNames } from "@/lib/coaches";
 import { formatChange, formatSentAt } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Client" };
@@ -15,7 +16,7 @@ type Client = {
   start_date: string | null;
   initial_goals: string | null;
   injuries: string | null;
-  profile: { full_name: string | null; email: string; coach: { full_name: string | null } | null } | null;
+  profile: { full_name: string | null; email: string; coach_id: string | null } | null;
   check_ins: {
     id: string;
     week: number;
@@ -32,15 +33,17 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
 
   const supabase = await createClient();
   // Row-level security: another coach's client comes back as nothing.
-  const { data: c } = await supabase
+  const { data: c, error } = await supabase
     .from("clients")
     .select(
-      "id, status, start_date, initial_goals, injuries, profile:profiles!clients_id_fkey(full_name, email, coach:profiles!profiles_coach_id_fkey(full_name)), check_ins(id, week, sent_at, current_weight, previous_weight, reviewed_at)",
+      "id, status, start_date, initial_goals, injuries, profile:profiles!clients_id_fkey(full_name, email, coach_id), check_ins(id, week, sent_at, current_weight, previous_weight, reviewed_at)",
     )
     .eq("id", id)
     .returns<Client[]>()
     .maybeSingle();
+  if (error) console.error("client detail:", error.message);
   if (!c) notFound();
+  const coaches = await coachNames(supabase, [c.profile?.coach_id]);
 
   const checkIns = [...c.check_ins].sort((a, b) => b.week - a.week);
 
@@ -48,7 +51,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     <>
       <StaffPageTitle
         title={c.profile?.full_name ?? c.profile?.email ?? "Client"}
-        subtitle={`Coach ${c.profile?.coach?.full_name ?? "not assigned"} · ${c.status}`}
+        subtitle={`Coach ${coaches.get(c.profile?.coach_id ?? "") ?? "not assigned"} · ${c.status}`}
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <dl className="divide-y divide-oak-line self-start rounded-2xl border border-oak-line bg-white">

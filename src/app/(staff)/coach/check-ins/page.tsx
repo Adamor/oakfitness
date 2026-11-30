@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { coachNames } from "@/lib/coaches";
 import { formatChange, formatSentAt, formatShortSentAt, weightChange } from "@/lib/format";
 import { withSignedUrls } from "@/lib/photos/signed";
 import { createClient } from "@/lib/supabase/server";
@@ -8,7 +9,7 @@ import { ReplyPanel } from "./reply-form";
 
 export const metadata: Metadata = { title: "Check-ins" };
 
-type Who = { full_name: string | null; coach: { full_name: string | null } | null } | null;
+type Who = { full_name: string | null; coach_id: string | null } | null;
 
 type QueueItem = {
   id: string;
@@ -38,26 +39,37 @@ export default async function CoachCheckInsPage({
 
   // Row-level security: coaches get their own clients, admins get everyone.
   // Unreviewed check-ins stay in the queue until someone replies, whatever week they're from.
-  const [{ data: queue }, { data: clients }] = await Promise.all([
+  const columns =
+    "id, week, sent_at, current_weight, previous_weight, goal_changes, has_deviations, reviewed_at, client_id, client:clients(profile:profiles!clients_id_fkey(full_name, coach_id))";
+  const [unreviewedRes, reviewedRes, clientsRes, sentRes] = await Promise.all([
+    supabase.from("check_ins").select(columns).is("reviewed_at", null).order("sent_at", { ascending: false }).returns<QueueItem[]>(),
     supabase
       .from("check_ins")
-      .select(
-        "id, week, sent_at, current_weight, previous_weight, goal_changes, has_deviations, reviewed_at, client_id, client:clients(profile:profiles!clients_id_fkey(full_name, coach:profiles!profiles_coach_id_fkey(full_name)))",
-      )
-      .or(`reviewed_at.is.null,sent_at.gte."${weekStart.toISOString()}"`)
+      .select(columns)
+      .not("reviewed_at", "is", null)
+      .gte("sent_at", weekStart.toISOString())
       .order("sent_at", { ascending: false })
       .returns<QueueItem[]>(),
     supabase
       .from("clients")
-      .select("id, profile:profiles!clients_id_fkey(full_name, coach:profiles!profiles_coach_id_fkey(full_name))")
+      .select("id, profile:profiles!clients_id_fkey(full_name, coach_id)")
       .eq("status", "active")
       .returns<{ id: string; profile: Who }[]>(),
+    supabase.from("check_ins").select("client_id").gte("sent_at", weekStart.toISOString()),
   ]);
+  const loadError = [unreviewedRes, reviewedRes, clientsRes, sentRes].find((r) => r.error)?.error;
+  if (loadError) console.error("check-in queue:", loadError.message);
 
-  const items = queue ?? [];
-  const toReview = items.filter((c) => !c.reviewed_at);
-  const reviewed = items.filter((c) => c.reviewed_at);
-  const sentThisWeek = new Set(items.filter((c) => new Date(c.sent_at) >= weekStart).map((c) => c.client_id));
+  const toReview = unreviewedRes.data ?? [];
+  const reviewed = reviewedRes.data ?? [];
+  const clients = clientsRes.data;
+  const sentThisWeek = new Set((sentRes.data ?? []).map((c) => c.client_id as string));
+  const coaches = await coachNames(supabase, [
+    ...toReview.map((c) => c.client?.profile?.coach_id),
+    ...reviewed.map((c) => c.client?.profile?.coach_id),
+    ...(clients ?? []).map((c) => c.profile?.coach_id),
+  ]);
+  const coachOf = (who: Who | undefined) => first(coaches.get(who?.coach_id ?? ""));
   const missing = (clients ?? [])
     .filter((c) => !sentThisWeek.has(c.id))
     .sort((a, b) => (a.profile?.full_name ?? "").localeCompare(b.profile?.full_name ?? ""));
@@ -92,13 +104,18 @@ export default async function CoachCheckInsPage({
           </div>
         </div>
 
+        {loadError && (
+          <div className="border-t border-oak-line px-5 py-4">
+            <LoadError message={loadError.message} />
+          </div>
+        )}
         {tab === "missing" ? (
           <ul className="divide-y divide-oak-line border-t border-oak-line">
             {missing.map((c) => (
               <li key={c.id} className="px-5 py-4">
                 <Link href={`/coach/clients/${c.id}`} className="block">
                   <span className="block text-lg font-semibold">{c.profile?.full_name}</span>
-                  <span className="text-oak-muted">Coach {first(c.profile?.coach?.full_name) || "not assigned"}</span>
+                  <span className="text-oak-muted">Coach {coachOf(c.profile) || "not assigned"}</span>
                 </Link>
               </li>
             ))}
@@ -125,7 +142,7 @@ export default async function CoachCheckInsPage({
                       </span>
                     </span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-oak-muted">
-                      <span>Coach {first(c.client?.profile?.coach?.full_name) || "—"}</span>
+                      <span>Coach {coachOf(c.client?.profile) || "—"}</span>
                       {change != null && (
                         <span className="font-semibold text-oak-ink">· {formatChange(c.current_weight, c.previous_weight)}</span>
                       )}
@@ -170,13 +187,17 @@ async function CheckInDetail({ id }: { id: string }) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return <NotYours />;
   const supabase = await createClient();
 
-  const { data: c } = await supabase
+  const { data: c, error } = await supabase
     .from("check_ins")
     .select(
-      "*, client:clients(initial_goals, profile:profiles!clients_id_fkey(full_name, coach:profiles!profiles_coach_id_fkey(full_name))), reviewer:profiles!check_ins_reviewed_by_fkey(full_name)",
+      "*, client:clients(initial_goals, profile:profiles!clients_id_fkey(full_name, coach_id)), reviewer:profiles!check_ins_reviewed_by_fkey(full_name)",
     )
     .eq("id", id)
     .maybeSingle();
+  if (error) {
+    console.error("check-in detail:", error.message);
+    return <LoadError message={error.message} />;
+  }
   if (!c) return <NotYours />;
 
   const [{ data: history }, { data: photoRows }] = await Promise.all([
@@ -192,7 +213,7 @@ async function CheckInDetail({ id }: { id: string }) {
   const photos = await withSignedUrls(supabase, photoRows ?? []);
 
   const name: string = c.client?.profile?.full_name ?? "Client";
-  const coachName = first(c.client?.profile?.coach?.full_name);
+  const coachName = first((await coachNames(supabase, [c.client?.profile?.coach_id])).values().next().value);
   const change = weightChange(c.current_weight, c.previous_weight);
   const weights = (history ?? []).filter((h) => h.current_weight != null).reverse();
   const values = weights.map((w) => Number(w.current_weight));
@@ -320,6 +341,14 @@ function NotYours() {
   return (
     <p className="rounded-2xl border border-oak-line bg-white p-6 text-oak-muted">
       This check-in doesn&apos;t exist, or isn&apos;t one of your clients&apos;.
+    </p>
+  );
+}
+
+function LoadError({ message }: { message: string }) {
+  return (
+    <p role="alert" className="rounded-xl bg-oak-amber-bg px-4 py-3 font-medium text-oak-amber">
+      Couldn&apos;t load check-ins. Tell Claude this message: {message}
     </p>
   );
 }
