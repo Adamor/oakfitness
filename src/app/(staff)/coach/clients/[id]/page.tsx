@@ -94,9 +94,14 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
           )}
         </section>
       </div>
-      <Link href="/coach/clients" className="mt-6 inline-block font-semibold text-oak-olive underline">
-        All clients
-      </Link>
+      <div className="mt-6 flex gap-6">
+        <Link href={`/coach/plans/${c.id}`} className="font-semibold text-oak-olive underline">
+          Diet and program
+        </Link>
+        <Link href="/coach/clients" className="font-semibold text-oak-olive underline">
+          All clients
+        </Link>
+      </div>
     </>
   );
 }

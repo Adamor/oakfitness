@@ -68,7 +68,8 @@ declare
   day_b   constant uuid := 'da900000-0000-4000-8000-00000000000b';
   day_c   constant uuid := 'da900000-0000-4000-8000-00000000000c';
   day_d   constant uuid := 'da900000-0000-4000-8000-00000000000d';
-  ex      uuid;
+  ex      record;
+  ex_id   uuid;
 begin
   -- Staff
   arthur    := pg_temp.seed_person(arthur_email, 'Arthur Bouie', 'admin');
@@ -133,36 +134,43 @@ begin
   where week < 12 and reviewed_at is null
     and client_id in (jordan, priya, marcus, dana, sam);
 
-  -- A few foods from the canvas (the full library loads from the template in Step 5)
-  insert into public.foods (name, macro, grams_per_100g, grams_per_tbsp, food_group, list_category) values
-    ('Chicken breast',           'protein', 30.7, null, 'use_freely', 'Protein'),
-    ('95/5 ground beef',         'protein', 25.9, null, 'use_freely', 'Protein'),
-    ('Tuna (canned in water)',   'protein', 30.0, null, 'use_freely', 'Protein'),
-    ('White rice (cooked)',      'carbs',   28.0, null, 'use_freely', 'Carbs'),
-    ('Red potatoes',             'carbs',   20.0, null, 'use_freely', 'Carbs'),
-    ('Sweet potatoes',           'carbs',   23.0, null, 'use_freely', 'Carbs'),
-    ('Oats (dry)',               'carbs',   66.0, null, 'use_freely', 'Carbs'),
-    ('Avocado',                  'fat',     15.0, null, 'use_freely', 'Added fats'),
-    ('Almonds',                  'fat',     50.0, null, 'sparingly',  'Added fats'),
-    ('Natural peanut butter',    'fat',     null, 8.0,  'sparingly',  'Added fats')
-  on conflict (name) do nothing;
-
-  -- Jordan's live plan: "Offseason · Block 1" from the Plan builder screen.
-  insert into public.diet_plans (id, client_id, name, live_from, body_weight, est_body_fat, status, med_day_notes, created_by)
+  -- Jordan's live plan: "Offseason · Block 1" from the Plan builder screen and
+  -- the template's Diet Plan and Meal Examples tabs. Re-running the seed resets
+  -- its meals. Foods come from the food library migration.
+  insert into public.diet_plans (id, client_id, name, live_from, body_weight, est_body_fat, status, low_day_notes, med_day_notes, high_day_notes, created_by)
   values (diet, jordan, 'Offseason · Block 1', '2026-11-24', 181.6, 12, 'live',
-          'Only added fat counts toward the fat target. Cardio: 20 min LISS, fasted or post-workout, 4x a week. Steps: 40,000 a week minimum, on top of cardio. Intra-workout: 1 serving EAAs + carb drink.',
+          E'Cardio: 20 min LISS, fasted or post-workout, 4x a week.\nSteps: 40,000 a week minimum, on top of cardio.\nOnly added fat counts toward the fat target.',
+          E'Only added fat counts toward the fat target.\nCardio: 20 min LISS, fasted or post-workout, 4x a week.\nSteps: 40,000 a week minimum, on top of cardio.\nIntra-workout: 1 serving EAAs + carb drink.',
+          E'Up to half of each meal''s carbs can come from sugary sources (under 3 g fat per serving): fruit, juice, bagels, cereal.\nThe last meal of the day can be a cheat meal.',
           ella)
-  on conflict (id) do nothing;
+  on conflict (id) do update set
+    low_day_notes = excluded.low_day_notes, med_day_notes = excluded.med_day_notes, high_day_notes = excluded.high_day_notes;
 
-  if not exists (select 1 from public.diet_meals where plan_id = diet) then
-    insert into public.diet_meals (plan_id, day_type, section, name, position, protein, carbs, added_fat, example_foods) values
-      (diet, 'med', 'training', 'Pre-workout meal',  1, 55, 100,  0, '179g chicken breast, 357g white rice'),
-      (diet, 'med', 'training', 'Intra-workout shake', 2, 10, 25, 0, '10g EAAs, 25g carb drink'),
-      (diet, 'med', 'training', 'Post-workout meal', 3, 55, 100,  0, '212g 95/5 ground beef, 357g white rice'),
-      (diet, 'med', 'regular',  'Meal 1',            1, 55,  75, 10, '179g chicken breast, 375g red potatoes, 67g avocado'),
-      (diet, 'med', 'regular',  'Meal 2',            2, 55,  75, 10, '179g chicken breast, 326g sweet potatoes, 20g almonds'),
-      (diet, 'med', 'regular',  'Meal 3',            3, 55,  75, 10, '183g tuna, 114g oats (dry), 1¼ tbsp natural PB');
-  end if;
+  delete from public.diet_meals where plan_id = diet;
+  insert into public.diet_meals (plan_id, day_type, section, name, position, protein, carbs, added_fat, timing,
+                                 protein_food_id, carb_food_id, sugary_food_id, fat_food_id)
+  select diet, m.day_type::public.day_type, m.section::public.meal_section, m.name, m.position, m.p, m.c, m.f, m.timing,
+         (select id from public.foods where name = m.pf), (select id from public.foods where name = m.cf),
+         (select id from public.foods where name = m.sf), (select id from public.foods where name = m.ff)
+  from (values
+    ('low',  'regular',  'Meal 1',              1, 55,  75, 14, null,                  'Chicken breast (cooked)',   'Oats (dry)',          null,           'Natural PB'),
+    ('low',  'regular',  'Meal 2',              2, 55,  75, 14, null,                  '95/5 ground beef (cooked)', 'White rice (cooked)', null,           'Avocado'),
+    ('low',  'regular',  'Meal 3',              3, 55,  75, 14, null,                  '95/5 ground beef (cooked)', 'Red potatoes',        null,           'Almonds'),
+    ('low',  'regular',  'Meal 4',              4, 55,  75, 14, null,                  'Chicken breast (cooked)',   'White rice (cooked)', null,           'Avocado'),
+    ('low',  'regular',  'Meal 5',              5, 55,  75, 14, null,                  '95/5 ground beef (cooked)', 'Oats (dry)',          null,           'Natural PB'),
+    ('med',  'training', 'Pre-workout meal',    1, 55, 100,  0, '1 to 1.5 hrs before', 'Chicken breast (cooked)',   'White rice (cooked)', null,           null),
+    ('med',  'training', 'Intra-workout shake', 2, 10,  25,  0, 'Sip during',          null,                        null,                  null,           null),
+    ('med',  'training', 'Post-workout meal',   3, 55, 100,  0, 'Within 1 hr after',   '95/5 ground beef (cooked)', 'White rice (cooked)', null,           null),
+    ('med',  'regular',  'Meal 1',              1, 55,  75, 10, null,                  'Chicken breast (cooked)',   'Red potatoes',        null,           'Avocado'),
+    ('med',  'regular',  'Meal 2',              2, 55,  75, 10, null,                  'Chicken breast (cooked)',   'Sweet potatoes',      null,           'Almonds'),
+    ('med',  'regular',  'Meal 3',              3, 55,  75, 10, null,                  'Tuna (cooked)',             'Oats (dry)',          null,           'Natural PB'),
+    ('high', 'training', 'Pre-workout meal',    1, 40, 165,  0, '1 to 1.5 hrs before', 'Tuna (cooked)',             'White rice (cooked)', 'Bananas',      null),
+    ('high', 'training', 'Intra-workout shake', 2, 10,  25,  0, 'Sip during',          null,                        null,                  null,           null),
+    ('high', 'training', 'Post-workout meal',   3, 40, 165,  0, 'Within 1 hr after',   'Chicken breast (cooked)',   'White rice (cooked)', 'Orange juice', null),
+    ('high', 'regular',  'Meal 1',              1, 40, 135,  0, null,                  'Chicken breast (cooked)',   'Grits (cooked)',      'Bananas',      null),
+    ('high', 'regular',  'Meal 2',              2, 40, 135,  0, null,                  'Shrimp (cooked)',           'Red potatoes',        'Grapes',       null),
+    ('high', 'regular',  'Meal 3',              3, 40, 135,  0, null,                  'Chicken breast (cooked)',   'Red potatoes',        'Orange juice', null)
+  ) as m(day_type, section, name, position, p, c, f, timing, pf, cf, sf, ff);
 
   insert into public.programs (id, client_id, name, weeks, injuries, goals_notes, live_from, status, created_by)
   values (program, jordan, 'Offseason · Block 1', 10,
@@ -178,38 +186,42 @@ begin
     (day_d, program, 'Day D · Upper', 4)
   on conflict (id) do nothing;
 
-  if not exists (select 1 from public.program_exercises where day_id = day_a) then
-    insert into public.program_exercises (day_id, name, position) values
-      (day_a, 'Back squat', 1), (day_a, 'Romanian deadlift', 2), (day_a, 'Leg press', 3),
-      (day_a, 'Seated leg curl', 4), (day_a, 'Standing calf raise', 5);
-
-    -- Weeks 1 to 3 logged, week 4 not logged yet (as on the canvas)
+  -- Exercises from the template's Program tab: weeks 1 to 3 logged, week 4 not yet.
+  -- Days that already have exercises are left alone.
+  for ex in
+    select * from (values
+      (day_a, 1, 'Back squat',           '4 × 6',  '225: 6,6,6,6',     '230: 6,6,6,6',     '235: 6,6,6,5',     'Top set RPE 8'),
+      (day_a, 2, 'Romanian deadlift',    '3 × 8',  '195: 8,8,8',       '200: 8,8,8',       '205: 8,8,8',       null),
+      (day_a, 3, 'Leg press',            '3 × 12', '340: 12,12,12',    '350: 12,12,12',    '360: 12,12,11',    null),
+      (day_a, 4, 'Seated leg curl',      '3 × 12', '100: 12,12,12',    '105: 12,12,11',    '110: 12,12,12',    null),
+      (day_a, 5, 'Standing calf raise',  '4 × 12', '170: 12,12,12,12', '175: 12,12,12,11', '180: 12,12,12,10', '2 s stretch'),
+      (day_b, 1, 'Bench press',          '4 × 6',  '185: 6,6,6,6',     '190: 6,6,6,6',     '195: 6,6,6,6',     '+5 lb if all reps clean'),
+      (day_b, 2, 'Chest-supported row',  '4 × 8',  '60s: 8,8,8,8',     '60s: 8,8,8,8',     '65s: 8,8,8,8',     null),
+      (day_b, 3, 'Seated DB press',      '3 × 10', '45s: 10,10,10',    '50s: 10,9,9',      '50s: 10,10,9',     null),
+      (day_b, 4, 'Lat pulldown',         '3 × 10', '150: 10,10,10',    '155: 10,10,10',    '160: 10,10,10',    null),
+      (day_b, 5, 'Curl + rope pushdown', '3 × 12', '25s / 55: 12',     '30s / 55: 12',     '30s / 60: 12',     'Superset'),
+      (day_c, 1, 'Trap bar deadlift',    '4 × 5',  '275: 5,5,5,5',     '285: 5,5,5,5',     '295: 5,5,5,5',     null),
+      (day_c, 2, 'Hack squat',           '3 × 10', '210: 10,10,10',    '220: 10,10,10',    '230: 10,10,9',     'Replaces split squats (knee)'),
+      (day_c, 3, 'Hip thrust',           '3 × 10', '205: 10,10,10',    '215: 10,10,10',    '225: 10,10,10',    null),
+      (day_c, 4, 'Leg extension',        '3 × 15', '110: 15,15,15',    '115: 15,15,14',    '120: 15,15,13',    null),
+      (day_c, 5, 'Hanging leg raise',    '3 × 12', 'BW: 12,12,12',     'BW: 12,12,11',     'BW: 12,12,10',     null),
+      (day_d, 1, 'Incline DB press',     '4 × 8',  '65s: 8,8,8,8',     '65s: 8,8,8,8',     '70s: 8,8,8,7',     null),
+      (day_d, 2, 'Weighted pull-up',     '4 × 6',  '+15: 6,6,6,6',     '+20: 6,6,6,5',     '+25: 6,6,5,5',     null),
+      (day_d, 3, 'Machine row',          '3 × 10', '170: 10,10,10',    '175: 10,10,10',    '180: 10,10,10',    null),
+      (day_d, 4, 'Lateral raise',        '3 × 15', '20s: 15,15,15',    '25s: 15,15,12',    '25s: 15,15,13',    null),
+      (day_d, 5, 'Face pull',            '3 × 15', '45: 15,15,15',     '50: 15,15,14',     '50: 15,15,15',     null)
+    ) as v(day_id, position, name, sets_reps, w1, w2, w3, note)
+    where not exists (select 1 from public.program_exercises pe where pe.day_id = v.day_id and pe.position = v.position)
+  loop
+    insert into public.program_exercises (day_id, name, position)
+    values (ex.day_id, ex.name, ex.position) returning id into ex_id;
     insert into public.program_entries (exercise_id, week, sets_reps, performance, notes, done_on)
-    select e.id, v.week, v.sets_reps, v.performance, v.notes, v.done_on::date
-    from public.program_exercises e
-    join (values
-      ('Back squat',          1, '4 × 6',  '225: 6,6,6,6',     'Top set RPE 8', '2026-11-02'),
-      ('Back squat',          2, '4 × 6',  '230: 6,6,6,6',     null,            '2026-11-09'),
-      ('Back squat',          3, '4 × 6',  '235: 6,6,6,5',     null,            '2026-11-16'),
-      ('Back squat',          4, '4 × 6',  null,               null,            null),
-      ('Romanian deadlift',   1, '3 × 8',  '195: 8,8,8',       null,            '2026-11-02'),
-      ('Romanian deadlift',   2, '3 × 8',  '200: 8,8,8',       null,            '2026-11-09'),
-      ('Romanian deadlift',   3, '3 × 8',  '205: 8,8,8',       null,            '2026-11-16'),
-      ('Romanian deadlift',   4, '3 × 8',  null,               null,            null),
-      ('Leg press',           1, '3 × 12', '340: 12,12,12',    null,            '2026-11-02'),
-      ('Leg press',           2, '3 × 12', '350: 12,12,12',    null,            '2026-11-09'),
-      ('Leg press',           3, '3 × 12', '360: 12,12,11',    null,            '2026-11-16'),
-      ('Leg press',           4, '3 × 12', null,               null,            null),
-      ('Seated leg curl',     1, '3 × 12', '100: 12,12,12',    null,            '2026-11-02'),
-      ('Seated leg curl',     2, '3 × 12', '105: 12,12,11',    null,            '2026-11-09'),
-      ('Seated leg curl',     3, '3 × 12', '110: 12,12,12',    null,            '2026-11-16'),
-      ('Seated leg curl',     4, '3 × 12', null,               null,            null),
-      ('Standing calf raise', 1, '4 × 12', '170: 12,12,12,12', '2 s stretch',   '2026-11-02'),
-      ('Standing calf raise', 2, '4 × 12', '175: 12,12,12,11', null,            '2026-11-09'),
-      ('Standing calf raise', 3, '4 × 12', '180: 12,12,12,10', null,            '2026-11-16'),
-      ('Standing calf raise', 4, '4 × 12', null,               null,            null)
-    ) as v(name, week, sets_reps, performance, notes, done_on) on v.name = e.name
-    where e.day_id = day_a;
-  end if;
+    select ex_id, w.week, ex.sets_reps, w.perf, case when w.week = 1 then ex.note end,
+           case when w.perf is not null then
+             (select live_from from public.programs where id = program) + (w.week - 1) * 7
+             + (select position - 1 from public.program_days where id = ex.day_id)
+           end
+    from (values (1, ex.w1), (2, ex.w2), (3, ex.w3), (4, null)) as w(week, perf);
+  end loop;
 end;
 $$;

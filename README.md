@@ -1,6 +1,6 @@
 # Oak Fitness check-in app
 
-Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; Steps 2 to 4 are done: skeleton, email sign-in links, the three roles, the database with its access rules, and weekly check-ins.
+Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; Steps 2 to 5 are done: skeleton, email sign-in links, the three roles, the database with its access rules, weekly check-ins, and diet plans and programs.
 
 ## What's here
 
@@ -55,6 +55,13 @@ Saving a plan as live archives the client's previous live plan (kept, not delete
 - Photos are converted in the browser (iPhone HEIC included), shrunk to 1600 px JPEG with location data removed, and uploaded to `progress-photos/<client>/<check-in>/`.
 - `/coach/check-ins` (coach/admin): To review (every unreviewed check-in), Reviewed (this week), Not in yet (active clients with nothing since Monday). Goal change and Deviation flags. Replying marks the check-in reviewed and emails the client.
 - Email needs `RESEND_API_KEY` in Vercel (Preview and Production). Until the domain is verified in Resend (Step 7), it sends from Resend's test address, which only delivers to the Resend account owner's inbox.
+
+## Step 5: plans
+
+- **Food library** (`supabase/migrations/20261130000000_…`): loaded from the template's Food Macros tab (17 foods with grams of their macro per 100 g or per tbsp) and Food List tab (63 approved foods by group). Every food is one or the other.
+- **Portions** (`src/lib/plans.ts`): a meal's target × 100 ÷ the food's grams per 100 g (or ÷ grams per tbsp). With a sugary food (high days) carbs split half and half. Same math as the Meal Examples tab.
+- `/coach/plans/<client>` (coach/admin): the Plan builder. Edits save as you leave each field. Editing a live plan changes the client's app right away; **Start new version / Start new block** copies it to a draft, and **Save + send to client** makes the draft live and archives the old one.
+- `/plan` (client): diet by day type with portions and totals; program by day and week, logging performance on each exercise.
 
 ## Run it locally
 

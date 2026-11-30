@@ -12,10 +12,12 @@ type Reviewed = { reply: string | null; by: string | null; at: string };
  */
 export function ReplyPanel({
   checkInId,
+  clientId,
   clientName,
   reviewed,
 }: {
   checkInId: string;
+  clientId: string;
   clientName: string;
   reviewed: Reviewed | null;
 }) {
@@ -65,7 +67,7 @@ export function ReplyPanel({
         </p>
       )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <Link href="/coach/plans" className="font-semibold text-oak-olive underline">
+        <Link href={`/coach/plans/${clientId}`} className="font-semibold text-oak-olive underline">
           Adjust diet or program
         </Link>
         <button
