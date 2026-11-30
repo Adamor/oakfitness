@@ -144,7 +144,7 @@ export async function removeStaff(profileId: string, newCoachId: string | null):
   const { error } = await admin.auth.admin.deleteUser(profileId);
   if (error) {
     console.error("removeStaff:", error.message);
-    return { status: "error", message: "Moved their clients, but couldn't remove the account. Try again." };
+    return { status: "error", message: `Moved their clients, but Supabase wouldn't remove the account: ${error.message}` };
   }
   revalidatePath("/team");
   revalidatePath("/coach/clients");

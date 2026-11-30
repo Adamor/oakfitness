@@ -24,4 +24,4 @@ export function publicClient(): SupabaseClient {
 }
 
 export const MISSING_KEY_MESSAGE =
-  "Inviting people needs the Supabase secret key in Vercel (SUPABASE_SERVICE_ROLE_KEY). See the README's Step 7 section.";
+  "Nothing was changed: adding or removing people needs the Supabase secret key in Vercel (SUPABASE_SERVICE_ROLE_KEY for this environment), then a redeploy. See the README's Step 7 section.";

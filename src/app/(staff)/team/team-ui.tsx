@@ -99,7 +99,7 @@ export function PersonRow({ p, coaches, isMe }: { p: Person; coaches: Person[]; 
           {p.name} {isMe && <span className="text-sm font-normal text-oak-muted">(you)</span>}
         </span>
         <span className="text-sm text-oak-muted">{p.email}</span>
-        {error && <span className="block text-sm font-medium text-oak-required">{error}</span>}
+        {error && !removing && <span className="block text-sm font-medium text-oak-required">{error}</span>}
       </td>
       <td className="px-3 py-3">
         <select
@@ -173,8 +173,13 @@ export function PersonRow({ p, coaches, isMe }: { p: Person; coaches: Person[]; 
                 </select>
               </label>
             )}
+            {error && (
+              <p role="alert" className="w-full rounded-lg bg-oak-required/10 px-3 py-2 text-sm font-medium text-oak-required">
+                {error}
+              </p>
+            )}
             <div className="flex gap-2">
-              <button type="button" onClick={() => setRemoving(false)} disabled={pending} className="rounded-lg border border-oak-line bg-white px-3 py-1.5 text-sm font-semibold">
+              <button type="button" onClick={() => { setRemoving(false); setError(null); }} disabled={pending} className="rounded-lg border border-oak-line bg-white px-3 py-1.5 text-sm font-semibold">
                 Cancel
               </button>
               <button
