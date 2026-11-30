@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ExportButton } from "@/components/export-button";
 import { coachNames } from "@/lib/coaches";
 import { formatChange, formatSentAt, formatShortSentAt, weightChange } from "@/lib/format";
 import { withSignedUrls } from "@/lib/photos/signed";
@@ -240,12 +241,7 @@ async function CheckInDetail({ id }: { id: string }) {
           </p>
         </div>
         <div className="flex gap-3">
-          <span
-            title="Coming in Step 6"
-            className="cursor-not-allowed rounded-xl border border-oak-line bg-white px-4 py-2.5 font-semibold text-oak-muted"
-          >
-            Export history (.xlsx)
-          </span>
+          <ExportButton clientId={c.client_id} label="Export history (.xlsx)" />
           <Link
             href={`/coach/plans/${c.client_id}`}
             className="rounded-xl bg-oak-ink px-4 py-2.5 font-semibold text-white hover:bg-oak-ink/90"
