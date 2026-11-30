@@ -1,6 +1,6 @@
 # Oak Fitness check-in app
 
-Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; Steps 2 and 3 are done: skeleton, email sign-in links, the three roles, and the database with its access rules.
+Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; Steps 2 to 4 are done: skeleton, email sign-in links, the three roles, the database with its access rules, and weekly check-ins.
 
 ## What's here
 
@@ -48,6 +48,13 @@ Who can see what, enforced in the database:
 | Admin | Everything | Everything, including reassigning coaches and deleting check-ins |
 
 Saving a plan as live archives the client's previous live plan (kept, not deleted). Photos live at `progress-photos/<client id>/<check-in id>/<file>`.
+
+## Step 4: check-ins
+
+- `/check-in` (client): this week's questions, up to 15 photos, Send. Weeks run Monday to Sunday, Eastern time. Until the coach reviews it, the client can edit what they sent.
+- Photos are converted in the browser (iPhone HEIC included), shrunk to 1600 px JPEG with location data removed, and uploaded to `progress-photos/<client>/<check-in>/`.
+- `/coach/check-ins` (coach/admin): To review (every unreviewed check-in), Reviewed (this week), Not in yet (active clients with nothing since Monday). Goal change and Deviation flags. Replying marks the check-in reviewed and emails the client.
+- Email needs `RESEND_API_KEY` in Vercel (Preview and Production). Until the domain is verified in Resend (Step 7), it sends from Resend's test address, which only delivers to the Resend account owner's inbox.
 
 ## Run it locally
 

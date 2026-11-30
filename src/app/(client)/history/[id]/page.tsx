@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ClientHeader } from "@/components/client-header";
 import { createClient } from "@/lib/supabase/server";
 import { formatSentAt } from "@/lib/format";
+import { withSignedUrls } from "@/lib/photos/signed";
 
 export const metadata: Metadata = { title: "Check-in" };
 
@@ -17,6 +18,13 @@ export default async function CheckInDetailPage({ params }: { params: Promise<{ 
   // Row-level security: another client's check-in comes back as nothing.
   const { data: c } = await supabase.from("check_ins").select("*").eq("id", id).maybeSingle();
   if (!c) notFound();
+
+  const { data: photoRows } = await supabase
+    .from("check_in_photos")
+    .select("id, storage_path, position")
+    .eq("check_in_id", id)
+    .order("position");
+  const photos = await withSignedUrls(supabase, photoRows ?? []);
 
   const rows: [string, string | null][] = [
     ["Current weight", c.current_weight != null ? `${c.current_weight} lb` : null],
@@ -37,13 +45,34 @@ export default async function CheckInDetailPage({ params }: { params: Promise<{ 
           {rows.map(([label, value]) => (
             <div key={label} className="px-5 py-3">
               <dt className="text-sm font-semibold text-oak-muted">{label}</dt>
-              <dd className="mt-0.5">{value || "—"}</dd>
+              <dd className="mt-0.5 whitespace-pre-line">{value || "—"}</dd>
             </div>
           ))}
         </dl>
+        {photos.length > 0 && (
+          <section className="rounded-2xl border border-oak-line bg-white px-5 py-4">
+            <h2 className="font-semibold">Photos · {photos.length}</h2>
+            <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {photos.map((p) => (
+                <a
+                  key={p.id}
+                  href={p.url ?? undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block aspect-square overflow-hidden rounded-xl bg-oak-mist"
+                >
+                  {p.url && (
+                    // eslint-disable-next-line @next/next/no-img-element -- private, short-lived links
+                    <img src={p.url} alt={`Photo ${p.position}`} className="size-full object-cover" />
+                  )}
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
         <section className="rounded-2xl border border-oak-line bg-white px-5 py-4">
           <h2 className="font-semibold">Coach reply</h2>
-          <p className="mt-1 text-oak-muted">{c.coach_reply || "Not replied yet."}</p>
+          <p className="mt-1 whitespace-pre-line text-oak-muted">{c.coach_reply || "Not replied yet."}</p>
         </section>
         <Link href="/history" className="inline-block font-semibold text-oak-olive underline">
           Back to history
