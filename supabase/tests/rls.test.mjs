@@ -144,7 +144,7 @@ check("Jordan can't delete Priya's photo file", !!(await rejects("jordan", `dele
 check("Bad photo path is refused", !!(await rejects("jordan", `insert into storage.objects (bucket_id, name) values ('progress-photos', 'notauuid/1.jpg')`)));
 
 console.log("\nCoaches");
-check("Ella sees only Jordan's check-ins", (await count("ella", "select * from check_ins where client_id <> '" + J + "'")) === 0 && (await count("ella", "select * from check_ins")) > 0);
+check("Ella sees only her clients' check-ins (Jordan, Marcus)", (await count("ella", `select * from check_ins where client_id not in ('${J}', '${ids.marcus}')`)) === 0 && (await count("ella", `select * from check_ins where client_id = '${ids.marcus}'`)) === 2);
 check("Ella can't read Priya's photo", (await count("ella", `select * from storage.objects where name like '${P}%'`)) === 0);
 check("Alyssa sees Priya's photo", (await count("alyssa", `select * from storage.objects where name like '${P}%'`)) === 1);
 check("Alyssa sees no diet plans (Priya has none)", (await count("alyssa", "select * from diet_plans")) === 0);
@@ -183,6 +183,19 @@ check("Phil sees all photos", (await count("phil", "select * from storage.object
 check("Phil (Dana's coach) replies to Dana", !(await rejects("phil", `update check_ins set coach_reply='ok' where client_id='${ids.dana}' and week=12`)));
 check("Arthur reassigns Priya to Ella", !(await rejects("arthur", `update profiles set coach_id='${ids.ella}' where id='${P}'`)));
 check("Now Ella sees Priya's check-ins", (await count("ella", `select * from check_ins where client_id='${P}'`)) === 2);
+// Removing a coach (Team → Remove): clients move first, then the account is deleted.
+const temp = "33333333-3333-4333-8333-333333333333";
+await db.exec(`insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values ('${temp}', 'temp.coach@example.com', '{"role":"coach"}', '{"full_name":"Temp"}')`);
+await db.exec(`update profiles set coach_id='${temp}' where id='${ids.dana}'; update check_ins set reviewed_by='${temp}' where client_id='${ids.dana}' and week=11`);
+ids.temp = temp;
+check("Temp coach sees Dana before removal", (await count("temp", `select * from check_ins where client_id='${ids.dana}'`)) === 2);
+check("Arthur moves Temp's clients to Alyssa", !(await rejects("arthur", `update profiles set coach_id='${ids.alyssa}' where coach_id='${temp}' and role='client'`)));
+await db.exec(`delete from auth.users where id='${temp}'`); // what the service role's deleteUser does
+check("Removed coach's profile is gone", (await db.query(`select count(*)::int n from profiles where id='${temp}'`)).rows[0].n === 0);
+check("Dana keeps her check-ins, now coached by Alyssa",
+  (await count("alyssa", `select * from check_ins where client_id='${ids.dana}'`)) === 2);
+check("The review stays, reviewer left blank",
+  (await db.query(`select reviewed_at is not null r, reviewed_by from check_ins where client_id='${ids.dana}' and week=11`)).rows[0].r === true);
 check("Arthur deletes a check-in", !(await rejects("arthur", `delete from check_ins where client_id='${J}' and week=13`)));
 
 console.log(`\n${pass} passed, ${fail} failed`);

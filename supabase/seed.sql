@@ -1,6 +1,6 @@
 -- Test data for oak-checkin-dev ONLY. Never run this on oak-checkin-prod.
 --
--- Staff: Arthur and Phil (admins); Ella, Alyssa and Grisselle (coaches).
+-- Staff: Arthur and Phil (admins); Ella and Alyssa (coaches).
 -- Clients: the five sample clients from the design canvas.
 --
 -- Run it in the Supabase SQL Editor after the migrations. It's safe to run
@@ -59,7 +59,7 @@ declare
   arthur_email constant text := 'arthur@example.com';
   phil_email   constant text := 'phil@example.com';
 
-  arthur uuid; phil uuid; ella uuid; alyssa uuid; grisselle uuid;
+  arthur uuid; phil uuid; ella uuid; alyssa uuid;
   jordan uuid; priya uuid; marcus uuid; dana uuid; sam uuid;
 
   diet    constant uuid := 'd1e70000-0000-4000-8000-000000000001';
@@ -76,7 +76,6 @@ begin
   phil      := pg_temp.seed_person(phil_email,   'Phil',         'admin');
   ella      := pg_temp.seed_person('ella.coach@example.com',      'Ella',      'coach');
   alyssa    := pg_temp.seed_person('alyssa.coach@example.com',    'Alyssa',    'coach');
-  grisselle := pg_temp.seed_person('grisselle.coach@example.com', 'Grisselle', 'coach');
 
   -- Clients (fake people, fake addresses)
   jordan := pg_temp.seed_person('jordan.m@example.com', 'Jordan M.', 'client');
@@ -87,7 +86,7 @@ begin
 
   update public.profiles set coach_id = ella      where id = jordan;
   update public.profiles set coach_id = alyssa    where id = priya;
-  update public.profiles set coach_id = grisselle where id = marcus;
+  update public.profiles set coach_id = ella      where id = marcus;
   update public.profiles set coach_id = phil      where id = dana;
   update public.profiles set coach_id = arthur    where id = sam;
 

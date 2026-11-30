@@ -105,3 +105,53 @@ export async function sendTestReminder(): Promise<TeamState> {
     ? { status: "done", message: `Sent a test reminder to ${me.email}.` }
     : { status: "error", message: res.reason };
 }
+
+/**
+ * Removes a coach or admin from the app. Their clients move to `newCoachId`
+ * first (or are left unassigned if null), then their sign-in account is
+ * deleted, so they can't sign in again. Check-ins they reviewed and plans
+ * they wrote are kept. Admins only; not yourself.
+ */
+export async function removeStaff(profileId: string, newCoachId: string | null): Promise<TeamState> {
+  const me = await requireRole("admin");
+  if (profileId === me.id) return { status: "error", message: "You can't remove yourself." };
+  if (newCoachId === profileId) return { status: "error", message: "Pick someone else to take over their clients." };
+
+  const supabase = await createClient();
+  const { data: person } = await supabase.from("profiles").select("id, role, full_name, email").eq("id", profileId).maybeSingle();
+  if (!person) return { status: "error", message: "That person isn't on the team any more." };
+  if (person.role === "client") return { status: "error", message: "Only coaches and admins can be removed here." };
+
+  const admin = adminClient();
+  if (!admin) return { status: "error", message: MISSING_KEY_MESSAGE };
+
+  if (newCoachId) {
+    const { data: next } = await supabase.from("profiles").select("role").eq("id", newCoachId).maybeSingle();
+    if (!next || next.role === "client") return { status: "error", message: "Their clients can only move to a coach or admin." };
+  }
+  // Hand over their clients first (as the signed-in admin).
+  const moved = await supabase
+    .from("profiles")
+    .update({ coach_id: newCoachId })
+    .eq("coach_id", profileId)
+    .eq("role", "client")
+    .select("id");
+  if (moved.error) {
+    console.error("removeStaff handover:", moved.error.message);
+    return { status: "error", message: "Couldn't move their clients, so nothing was removed." };
+  }
+
+  const { error } = await admin.auth.admin.deleteUser(profileId);
+  if (error) {
+    console.error("removeStaff:", error.message);
+    return { status: "error", message: "Moved their clients, but couldn't remove the account. Try again." };
+  }
+  revalidatePath("/team");
+  revalidatePath("/coach/clients");
+  const n = moved.data?.length ?? 0;
+  const name = person.full_name ?? person.email;
+  return {
+    status: "done",
+    message: `Removed ${name}.${n ? ` ${n} client${n > 1 ? "s" : ""} ${newCoachId ? "moved to their new coach" : "now have no coach"}.` : ""}`,
+  };
+}

@@ -19,25 +19,36 @@ export default async function TeamPage() {
     clientsMissingCheckIn(supabase),
   ]);
   const status = new Map((clients ?? []).map((c) => [c.id as string, c.status as Person["status"]]));
+  const counts = new Map<string, number>();
+  for (const p of profiles ?? []) if (p.role === "client" && p.coach_id) counts.set(p.coach_id, (counts.get(p.coach_id) ?? 0) + 1);
   const people: Person[] = (profiles ?? [])
-    .map((p) => ({ id: p.id, name: p.full_name ?? p.email, email: p.email, role: p.role, coach_id: p.coach_id, status: status.get(p.id) ?? null }))
+    .map((p) => ({
+      id: p.id,
+      name: p.full_name ?? p.email,
+      email: p.email,
+      role: p.role,
+      coach_id: p.coach_id,
+      status: status.get(p.id) ?? null,
+      clientCount: counts.get(p.id) ?? 0,
+    }))
     .sort((a, b) => ORDER[a.role as keyof typeof ORDER] - ORDER[b.role as keyof typeof ORDER] || a.name.localeCompare(b.name));
   const coaches = people.filter((p) => p.role !== "client");
   const remind = missing.filter((m) => !isTestAddress(m.email));
 
   return (
     <div className="space-y-6">
-      <StaffPageTitle title="Team" subtitle="Invite clients and staff, change roles, assign coaches" />
+      <StaffPageTitle title="Team" subtitle="Add and remove coaches, invite clients, change roles, assign coaches" />
       <InviteForm coaches={coaches} />
 
       <section className="overflow-x-auto rounded-2xl border border-oak-line bg-white">
-        <table className="w-full min-w-[640px] text-left">
+        <table className="w-full min-w-[760px] text-left">
           <thead className="text-xs font-semibold tracking-wide text-oak-muted uppercase">
             <tr className="border-b border-oak-line">
               <th className="px-5 py-3">Person</th>
               <th className="px-3">Role</th>
               <th className="px-3">Coach</th>
               <th className="px-3">Status</th>
+              <th className="px-3" />
             </tr>
           </thead>
           <tbody>

@@ -12,7 +12,7 @@ Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; All
 | `src/app/(staff)/…` | Coach screens (Check-ins, Clients, Plans) and admin-only Team, with the dark top nav. |
 | `src/lib/auth.ts` | `getProfile()`, `requireRole()`, and where each role lands. |
 | `supabase/migrations/` | All twelve tables from SPEC.md, the `client`/`coach`/`admin` roles, row-level security, and the private `progress-photos` bucket. |
-| `supabase/seed.sql` | Dev-only test data: Arthur and Phil (admins), Ella, Alyssa and Grisselle (coaches), and the five sample clients. Admin emails are placeholders. |
+| `supabase/seed.sql` | Dev-only test data: Arthur and Phil (admins), Ella and Alyssa (coaches), and the five sample clients. Admin emails are placeholders. |
 | `supabase/tests/rls.test.mjs` | Access-rule tests on an in-memory Postgres. Run `npm run test:db`. |
 | `supabase/templates/magic-link.html` | The sign-in email. |
 | `public/brand/` | Oak logo and icon, cut from the canvas screenshots. Replace with the original logo files when you have them. |

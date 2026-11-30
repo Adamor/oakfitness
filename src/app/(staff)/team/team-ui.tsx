@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import type { Role } from "@/lib/auth";
-import { assignCoach, changeRole, invitePerson, sendTestReminder, type TeamState } from "./actions";
+import { assignCoach, changeRole, invitePerson, removeStaff, sendTestReminder, type TeamState } from "./actions";
 
 export type Person = {
   id: string;
@@ -11,6 +11,8 @@ export type Person = {
   role: Role;
   coach_id: string | null;
   status: "active" | "paused" | null;
+  /** For coaches and admins: how many clients they coach. */
+  clientCount: number;
 };
 
 const input =
@@ -21,8 +23,26 @@ export function InviteForm({ coaches }: { coaches: Person[] }) {
   const [role, setRole] = useState<Role>("client");
   return (
     <form action={action} className="space-y-3 rounded-2xl border border-oak-line bg-white p-5">
-      <h2 className="text-xl font-bold">Invite someone</h2>
-      <div className="grid gap-3 md:grid-cols-[1fr_1.2fr_auto_1fr]">
+      <div>
+        <h2 className="text-xl font-bold">Add someone to the app</h2>
+        <p className="text-sm text-oak-muted">They get an email with a sign-in link. Coaches see only the clients assigned to them.</p>
+      </div>
+      <input type="hidden" name="role" value={role} />
+      <div role="radiogroup" aria-label="Role" className="inline-grid grid-cols-3 gap-1 rounded-xl bg-oak-stone p-1">
+        {(["client", "coach", "admin"] as const).map((r) => (
+          <button
+            key={r}
+            type="button"
+            role="radio"
+            aria-checked={role === r}
+            onClick={() => setRole(r)}
+            className={`rounded-lg px-5 py-2 font-semibold capitalize ${role === r ? "bg-oak-ink text-white" : "text-oak-muted"}`}
+          >
+            {r}
+          </button>
+        ))}
+      </div>
+      <div className={`grid gap-3 ${role === "client" ? "md:grid-cols-[1fr_1.2fr_1fr]" : "md:grid-cols-2"}`}>
         <label>
           <span className="text-sm font-semibold">Name</span>
           <input name="full_name" required className={input} placeholder="Jordan Miller" />
@@ -30,14 +50,6 @@ export function InviteForm({ coaches }: { coaches: Person[] }) {
         <label>
           <span className="text-sm font-semibold">Email</span>
           <input name="email" type="email" required className={input} placeholder="jordan@example.com" />
-        </label>
-        <label>
-          <span className="text-sm font-semibold">Role</span>
-          <select name="role" value={role} onChange={(e) => setRole(e.target.value as Role)} className={input}>
-            <option value="client">Client</option>
-            <option value="coach">Coach</option>
-            <option value="admin">Admin</option>
-          </select>
         </label>
         {role === "client" && (
           <label>
@@ -55,7 +67,7 @@ export function InviteForm({ coaches }: { coaches: Person[] }) {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending} className="rounded-xl bg-oak-olive px-5 py-2.5 font-semibold text-white disabled:opacity-60">
-          {pending ? "Inviting…" : "Invite and email a sign-in link"}
+          {pending ? "Adding…" : `Add ${role} and email a sign-in link`}
         </button>
         {state.status !== "idle" && (
           <span role="status" className={`font-medium ${state.status === "error" ? "text-oak-required" : "text-oak-olive"}`}>
@@ -70,11 +82,15 @@ export function InviteForm({ coaches }: { coaches: Person[] }) {
 export function PersonRow({ p, coaches, isMe }: { p: Person; coaches: Person[]; isMe: boolean }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const others = coaches.filter((c) => c.id !== p.id);
+  const [handover, setHandover] = useState(others.find((c) => c.role === "coach")?.id ?? others[0]?.id ?? "");
   const run = (fn: () => Promise<TeamState>) =>
     start(async () => {
       const res = await fn();
       setError(res.status === "error" ? res.message ?? "Something went wrong." : null);
     });
+  const staff = p.role !== "client";
 
   return (
     <tr className={`border-b border-oak-line align-middle ${pending ? "opacity-60" : ""}`}>
@@ -122,7 +138,56 @@ export function PersonRow({ p, coaches, isMe }: { p: Person; coaches: Person[]; 
         )}
       </td>
       <td className="px-3 py-3 text-sm">
-        {p.role === "client" && (p.status === "paused" ? <span className="text-oak-muted">Paused</span> : <span>Active</span>)}
+        {p.role === "client" ? (
+          p.status === "paused" ? <span className="text-oak-muted">Paused</span> : <span>Active</span>
+        ) : (
+          <span className="text-oak-muted">
+            {p.clientCount} client{p.clientCount === 1 ? "" : "s"}
+          </span>
+        )}
+      </td>
+      <td className="px-3 py-3 text-right">
+        {staff && !isMe && !removing && (
+          <button type="button" onClick={() => setRemoving(true)} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-oak-muted hover:bg-oak-stone hover:text-oak-required">
+            Remove
+          </button>
+        )}
+        {removing && (
+          <div className="ml-auto flex max-w-sm flex-col items-end gap-2 rounded-xl bg-oak-stone p-3 text-left">
+            <p className="text-sm">
+              Remove <span className="font-semibold">{p.name}</span>? They won&apos;t be able to sign in. Check-ins they reviewed and plans
+              they wrote are kept.
+            </p>
+            {p.clientCount > 0 && (
+              <label className="w-full text-sm">
+                <span className="font-semibold">
+                  Move their {p.clientCount} client{p.clientCount === 1 ? "" : "s"} to
+                </span>
+                <select value={handover} onChange={(e) => setHandover(e.target.value)} className={`${input} mt-1`}>
+                  {others.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                  <option value="">Nobody for now (unassigned)</option>
+                </select>
+              </label>
+            )}
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setRemoving(false)} disabled={pending} className="rounded-lg border border-oak-line bg-white px-3 py-1.5 text-sm font-semibold">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => run(() => removeStaff(p.id, p.clientCount > 0 ? handover || null : null))}
+                className="rounded-lg bg-oak-required px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {pending ? "Removing…" : `Remove ${p.name.split(" ")[0]}`}
+              </button>
+            </div>
+          </div>
+        )}
       </td>
     </tr>
   );
