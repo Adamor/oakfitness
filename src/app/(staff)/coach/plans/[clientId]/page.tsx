@@ -26,13 +26,14 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
   const supabase = await createClient();
 
   // Row-level security: another coach's client comes back as nothing.
-  const { data: client } = await supabase
-    .from("profiles")
-    .select("id, full_name, email, coach_id, role")
+  const { data: row } = await supabase
+    .from("clients")
+    .select("id, profile:profiles!clients_id_fkey(full_name, email, coach_id)")
     .eq("id", clientId)
-    .eq("role", "client")
+    .returns<{ id: string; profile: { full_name: string | null; email: string; coach_id: string | null } | null }[]>()
     .maybeSingle();
-  if (!client) notFound();
+  if (!row?.profile) notFound();
+  const client = { id: row.id, ...row.profile };
 
   const [{ data: diets }, { data: programs }, { data: foods }, coaches] = await Promise.all([
     supabase.from("diet_plans").select("*").eq("client_id", clientId).neq("status", "archived").order("created_at", { ascending: false }),
