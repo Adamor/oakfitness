@@ -11,12 +11,14 @@ const tabs = [
 ];
 
 /** Bottom tab bar for clients, as on the "Client · …" canvas screens. */
-export function ClientTabBar() {
+export function ClientTabBar({ showFoods = true }: { showFoods?: boolean }) {
   const pathname = usePathname();
+  // Programming-only clients have no food list.
+  const shown = showFoods ? tabs : tabs.filter((t) => t.href !== "/foods");
   return (
     <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-oak-line bg-white pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto grid max-w-xl grid-cols-4">
-        {tabs.map(({ href, label, icon: Icon }) => {
+      <ul className={`mx-auto grid max-w-xl ${shown.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
+        {shown.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <li key={href}>

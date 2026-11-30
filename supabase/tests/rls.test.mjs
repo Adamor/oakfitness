@@ -104,9 +104,9 @@ check("Jordan sees his own photo row only", (await count("jordan", `select * fro
 check("Jordan can't read Priya's photo row", (await count("jordan", `select * from check_in_photos where check_in_id='${priyaCheckIn}'`)) === 0);
 check("Jordan sees only his own photo file", (await count("jordan", `select * from storage.objects where name like '${P}%'`)) === 0
   && (await count("jordan", `select * from storage.objects`)) === 1);
-check("Jordan sees his own live diet plan + 6 meals", (await count("jordan", "select * from diet_plans")) === 1 && (await count("jordan", "select * from diet_meals")) === 6);
-check("Jordan sees his program, 4 days, 5 exercises, 20 entries",
-  (await count("jordan", "select * from program_days")) === 4 && (await count("jordan", "select * from program_exercises")) === 5 && (await count("jordan", "select * from program_entries")) === 20);
+check("Jordan sees his own live diet plan + 17 meals", (await count("jordan", "select * from diet_plans")) === 1 && (await count("jordan", "select * from diet_meals")) === 17);
+check("Jordan sees his program, 4 days, 20 exercises, 80 entries",
+  (await count("jordan", "select * from program_days")) === 4 && (await count("jordan", "select * from program_exercises")) === 20 && (await count("jordan", "select * from program_entries")) === 80);
 check("Jordan sees himself and Coach Ella in profiles only", (await count("jordan", "select * from profiles")) === 2);
 check("Anon sees nothing", (await count("anon", "select id from check_ins union all select id from profiles union all select id from foods")) === 0);
 
@@ -122,12 +122,18 @@ check("Jordan can't delete check-ins", !!(await rejects("jordan", `delete from c
 check("Jordan logs performance on week 4", !(await rejects("jordan", `update program_entries set performance='240: 6,6,6,6', done_on='2026-11-23' where week=4 and exercise_id=(select id from program_exercises where name='Back squat')`)));
 check("Jordan can't change sets x reps", !!(await rejects("jordan", `update program_entries set sets_reps='1 × 1' where week=4`)));
 check("Jordan logs a new week 5 entry (performance only)", !(await rejects("jordan", `insert into program_entries (exercise_id, week, performance) select id, 5, '245: 6' from program_exercises where name='Back squat'`)));
+check("Jordan logs via insert-or-update (week 4 leg press)", !(await rejects("jordan", `insert into program_entries (exercise_id, week, performance, done_on) select id, 4, '370: 12,12,12', '2026-11-23' from program_exercises where name='Leg press' on conflict (exercise_id, week) do update set performance = excluded.performance, done_on = excluded.done_on`)));
+check("...and the coach's sets x reps survive it", (await db.query(`select sets_reps from program_entries e join program_exercises x on x.id = e.exercise_id where x.name = 'Leg press' and week = 4`)).rows[0].sets_reps === "3 × 12");
+check("Jordan can't copy his plan", !!(await rejects("jordan", `select copy_diet_plan(id) from diet_plans`)));
 check("Jordan can't insert sets x reps", !!(await rejects("jordan", `insert into program_entries (exercise_id, week, sets_reps) select id, 6, '5 × 5' from program_exercises where name='Back squat'`)));
 check("Jordan can't edit his diet plan", !!(await rejects("jordan", `update diet_plans set body_weight=150`)));
 check("Jordan can't add meals", !!(await rejects("jordan", `insert into diet_meals (plan_id, day_type, section, name) select id, 'low', 'regular', 'x' from diet_plans`)));
 check("Jordan can't change his own coach", !!(await rejects("jordan", `update profiles set coach_id='${ids.alyssa}' where id='${J}'`)));
+check("Jordan can't switch his own diet off", !!(await rejects("jordan", `update clients set diet_enabled=false where id='${J}'`)));
+check("Ella switches Jordan's diet off and on", !(await rejects("ella", `update clients set diet_enabled=false where id='${J}'`)) && !(await rejects("ella", `update clients set diet_enabled=true where id='${J}'`)));
+check("Alyssa can't switch Jordan's diet off", !!(await rejects("alyssa", `update clients set diet_enabled=false where id='${J}'`)));
 check("Jordan can't edit his clients row", !!(await rejects("jordan", `update clients set initial_goals='x' where id='${J}'`)));
-check("Jordan reads foods", (await count("jordan", "select * from foods")) === 10);
+check("Jordan reads the whole food library (17 macro foods + 63 list items)", (await count("jordan", "select * from foods")) === 80);
 check("Jordan can't add foods", !!(await rejects("jordan", `insert into foods (name, macro) values ('Candy', 'carbs')`)));
 check("Jordan adds a photo row to his week 12", !(await rejects("jordan", `insert into check_in_photos (check_in_id, storage_path, position) values ('${jordanCheckIn12}', '${J}/${jordanCheckIn12}/2.jpg', 2)`)));
 check("Jordan can't add a photo row to Priya's check-in", !!(await rejects("jordan", `insert into check_in_photos (check_in_id, storage_path, position) values ('${priyaCheckIn}', 'x/2.jpg', 2)`)));
@@ -147,8 +153,21 @@ check("Ella can't reply to Priya", !!(await rejects("ella", `update check_ins se
 check("Ella can't make a plan for Priya", !!(await rejects("ella", `insert into diet_plans (client_id, name) values ('${P}', 'x')`)));
 check("Ella edits Jordan's sets x reps", !(await rejects("ella", `update program_entries set sets_reps='5 × 5' where week=4 and exercise_id=(select id from program_exercises where name='Leg press')`)));
 check("Ella adds a food", !(await rejects("ella", `insert into foods (name, macro, grams_per_100g) values ('Greek yogurt', 'protein', 10)`)));
+check("A food needs either macro numbers or a list group", !!(await rejects("ella", `insert into foods (name) values ('Mystery')`)));
 check("Ella can't reassign coaches", !!(await rejects("ella", `update profiles set coach_id='${ids.ella}' where id='${P}'`)));
 check("Ella can't delete check-ins", !!(await rejects("ella", `delete from check_ins where id='${jordanCheckIn12}'`)));
+const copied = await as("ella", `select copy_diet_plan('d1e70000-0000-4000-8000-000000000001') id`);
+const copyId = copied.rows[0].id;
+check("Ella copies Jordan's plan into a draft with all 17 meals and foods",
+  (await db.query(`select count(*)::int n from diet_meals where plan_id=$1 and (protein_food_id is not null or name like 'Intra%')`, [copyId])).rows[0].n === 17
+  && (await db.query(`select status from diet_plans where id=$1`, [copyId])).rows[0].status === "draft");
+await db.query(`delete from diet_plans where id=$1`, [copyId]);
+const progCopy = (await as("ella", `select copy_program('b10c0000-0000-4000-8000-000000000001') id`)).rows[0].id;
+const pc = (await db.query(`select count(*)::int n, count(performance)::int perf, count(sets_reps)::int sr from program_entries e join program_exercises x on x.id=e.exercise_id join program_days d on d.id=x.day_id where d.program_id=$1`, [progCopy])).rows[0];
+check("Ella copies the program: sets x reps kept, no performance", pc.n === 80 && pc.perf === 0 && pc.sr === 80, JSON.stringify(pc));
+check("Jordan doesn't see the draft program", (await count("jordan", "select * from programs")) === 1);
+check("Alyssa can't copy Jordan's program", !!(await rejects("alyssa", `select copy_program('b10c0000-0000-4000-8000-000000000001')`)));
+await db.query(`delete from programs where id=$1`, [progCopy]);
 check("Ella saves a draft diet plan for Jordan", !(await rejects("ella", `insert into diet_plans (id, client_id, name, status) values ('d1e70000-0000-4000-8000-000000000002', '${J}', 'Block 2', 'draft')`)));
 check("Jordan doesn't see the draft", (await count("jordan", "select * from diet_plans")) === 1);
 check("Ella makes Block 2 live", !(await rejects("ella", `update diet_plans set status='live' where id='d1e70000-0000-4000-8000-000000000002'`)));

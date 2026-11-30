@@ -247,10 +247,10 @@ async function CheckInDetail({ id }: { id: string }) {
             Export history (.xlsx)
           </span>
           <Link
-            href={`/coach/clients/${c.client_id}`}
+            href={`/coach/plans/${c.client_id}`}
             className="rounded-xl bg-oak-ink px-4 py-2.5 font-semibold text-white hover:bg-oak-ink/90"
           >
-            Open client
+            Open plan
           </Link>
         </div>
       </div>
@@ -326,6 +326,7 @@ async function CheckInDetail({ id }: { id: string }) {
       <ReplyPanel
         key={c.id}
         checkInId={c.id}
+        clientId={c.client_id}
         clientName={first(name)}
         reviewed={
           c.reviewed_at
