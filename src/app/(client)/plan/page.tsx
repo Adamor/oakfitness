@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ClientHeader } from "@/components/client-header";
 import { getProfile } from "@/lib/auth";
+import { getDietEnabled } from "@/lib/client-settings";
 import {
   DAY_TYPES,
   FOOD_COLUMNS,
@@ -30,6 +31,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const profile = (await getProfile())!;
   const supabase = await createClient();
+  const dietEnabled = await getDietEnabled();
 
   // Row-level security only returns this client's live plan and program.
   const [{ data: diet }, { data: program }, { data: coach }] = await Promise.all([
@@ -40,7 +42,8 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       : Promise.resolve({ data: null }),
   ]);
 
-  const tab = params.tab === "program" || (!diet && program) ? "program" : "diet";
+  // Programming-only clients (diet switched off by their coach) only get the Program tab.
+  const tab = !dietEnabled || params.tab === "program" || (!diet && program) ? "program" : "diet";
   const current = tab === "program" ? program : diet;
   const by = current?.created_by && current.created_by === coach?.id ? coach?.full_name?.split(" ")[0] : null;
 
@@ -52,6 +55,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           current ? `Updated${by ? ` by ${by}` : ""} on ${shortDate(current.updated_at)}` : "Diet and program from your coach"
         }
       />
+      {dietEnabled && (
       <nav className="border-b border-oak-line bg-white">
         <div className="mx-auto flex max-w-xl gap-8 px-5">
           {(["diet", "program"] as const).map((t) => (
@@ -68,6 +72,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           ))}
         </div>
       </nav>
+      )}
       <main className="mx-auto max-w-xl space-y-4 px-4 py-5">
         {tab === "diet" ? (
           diet ? (

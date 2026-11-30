@@ -6,6 +6,7 @@ import { FOOD_COLUMNS, MEAL_COLUMNS, type Food, type Meal } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 import { DietBuilder, type DietPlan } from "./diet-builder";
 import { ProgramBuilder, type Day, type Entry, type Program } from "./program-builder";
+import { DietSwitch } from "./diet-switch";
 import { CreateButton } from "./version-bar";
 
 export const metadata: Metadata = { title: "Plan builder" };
@@ -28,12 +29,12 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
   // Row-level security: another coach's client comes back as nothing.
   const { data: row } = await supabase
     .from("clients")
-    .select("id, profile:profiles!clients_id_fkey(full_name, email, coach_id)")
+    .select("id, diet_enabled, profile:profiles!clients_id_fkey(full_name, email, coach_id)")
     .eq("id", clientId)
-    .returns<{ id: string; profile: { full_name: string | null; email: string; coach_id: string | null } | null }[]>()
+    .returns<{ id: string; diet_enabled: boolean; profile: { full_name: string | null; email: string; coach_id: string | null } | null }[]>()
     .maybeSingle();
   if (!row?.profile) notFound();
-  const client = { id: row.id, ...row.profile };
+  const client = { id: row.id, diet_enabled: row.diet_enabled, ...row.profile };
 
   const [{ data: diets }, { data: programs }, { data: foods }, coaches] = await Promise.all([
     supabase.from("diet_plans").select("*").eq("client_id", clientId).neq("status", "archived").order("created_at", { ascending: false }),
@@ -78,11 +79,13 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
           </Link>
           {coach && ` · Coach ${coach.split(" ")[0]}`}
         </p>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{diet.edit?.name ?? program.edit?.name ?? "New plan"}</h1>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{(client.diet_enabled ? diet.edit?.name : null) ?? program.edit?.name ?? "New plan"}</h1>
         <p className="mt-1 text-sm text-oak-muted">Excel export comes in Step 6.</p>
       </div>
 
-      {diet.edit ? (
+      <DietSwitch clientId={client.id} enabled={client.diet_enabled} />
+
+      {!client.diet_enabled ? null : diet.edit ? (
         <DietBuilder
           key={diet.edit.id}
           clientId={client.id}

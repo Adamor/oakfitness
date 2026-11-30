@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: "Plans" };
 type Row = {
   id: string;
   status: string;
+  diet_enabled: boolean;
   profile: { full_name: string | null; email: string; coach_id: string | null } | null;
   diet_plans: { name: string; status: string }[];
   programs: { name: string; status: string }[];
@@ -29,7 +30,7 @@ export default async function PlansPage() {
   // Row-level security: coaches get their own clients, admins get everyone.
   const { data, error } = await supabase
     .from("clients")
-    .select("id, status, profile:profiles!clients_id_fkey(full_name, email, coach_id), diet_plans(name, status), programs(name, status)")
+    .select("id, status, diet_enabled, profile:profiles!clients_id_fkey(full_name, email, coach_id), diet_plans(name, status), programs(name, status)")
     .returns<Row[]>();
   if (error) console.error("plans list:", error.message);
   const coaches = await coachNames(supabase, (data ?? []).map((c) => c.profile?.coach_id));
@@ -43,7 +44,7 @@ export default async function PlansPage() {
       ) : (
         <ul className="divide-y divide-oak-line overflow-hidden rounded-2xl border border-oak-line bg-white">
           {rows.map((c) => {
-            const d = summary(c.diet_plans);
+            const d = c.diet_enabled ? summary(c.diet_plans) : { text: "Off: programming only", tone: "text-oak-muted" };
             const p = summary(c.programs);
             return (
               <li key={c.id}>

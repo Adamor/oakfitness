@@ -62,6 +62,7 @@ Saving a plan as live archives the client's previous live plan (kept, not delete
 - **Portions** (`src/lib/plans.ts`): a meal's target × 100 ÷ the food's grams per 100 g (or ÷ grams per tbsp). With a sugary food (high days) carbs split half and half. Same math as the Meal Examples tab.
 - `/coach/plans/<client>` (coach/admin): the Plan builder. Edits save as you leave each field. Editing a live plan changes the client's app right away; **Start new version / Start new block** copies it to a draft, and **Save + send to client** makes the draft live and archives the old one.
 - `/plan` (client): diet by day type with portions and totals; program by day and week, logging performance on each exercise.
+- **Diet coaching switch** (top of the Plan builder, per client, on by default): off means programming only. The client's app hides the Diet tab and the Food list; the diet plan is kept for if it's turned back on.
 
 ## Run it locally
 

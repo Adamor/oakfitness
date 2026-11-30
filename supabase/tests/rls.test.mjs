@@ -129,6 +129,9 @@ check("Jordan can't insert sets x reps", !!(await rejects("jordan", `insert into
 check("Jordan can't edit his diet plan", !!(await rejects("jordan", `update diet_plans set body_weight=150`)));
 check("Jordan can't add meals", !!(await rejects("jordan", `insert into diet_meals (plan_id, day_type, section, name) select id, 'low', 'regular', 'x' from diet_plans`)));
 check("Jordan can't change his own coach", !!(await rejects("jordan", `update profiles set coach_id='${ids.alyssa}' where id='${J}'`)));
+check("Jordan can't switch his own diet off", !!(await rejects("jordan", `update clients set diet_enabled=false where id='${J}'`)));
+check("Ella switches Jordan's diet off and on", !(await rejects("ella", `update clients set diet_enabled=false where id='${J}'`)) && !(await rejects("ella", `update clients set diet_enabled=true where id='${J}'`)));
+check("Alyssa can't switch Jordan's diet off", !!(await rejects("alyssa", `update clients set diet_enabled=false where id='${J}'`)));
 check("Jordan can't edit his clients row", !!(await rejects("jordan", `update clients set initial_goals='x' where id='${J}'`)));
 check("Jordan reads the whole food library (17 macro foods + 63 list items)", (await count("jordan", "select * from foods")) === 80);
 check("Jordan can't add foods", !!(await rejects("jordan", `insert into foods (name, macro) values ('Candy', 'carbs')`)));
