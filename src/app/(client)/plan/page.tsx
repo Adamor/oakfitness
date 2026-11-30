@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ClientHeader } from "@/components/client-header";
+import { ExportButton } from "@/components/export-button";
 import { getProfile } from "@/lib/auth";
 import { getDietEnabled } from "@/lib/client-settings";
 import {
@@ -54,6 +55,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         subtitle={
           current ? `Updated${by ? ` by ${by}` : ""} on ${shortDate(current.updated_at)}` : "Diet and program from your coach"
         }
+        aside={diet || program ? <ExportButton clientId={profile.id} className="inline-flex items-center gap-2 rounded-full border border-oak-line px-4 py-2 text-lg font-semibold" /> : undefined}
       />
       {dietEnabled && (
       <nav className="border-b border-oak-line bg-white">

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { coachNames } from "@/lib/coaches";
 import { FOOD_COLUMNS, MEAL_COLUMNS, type Food, type Meal } from "@/lib/plans";
+import { ExportButton } from "@/components/export-button";
 import { createClient } from "@/lib/supabase/server";
 import { DietBuilder, type DietPlan } from "./diet-builder";
 import { ProgramBuilder, type Day, type Entry, type Program } from "./program-builder";
@@ -72,6 +73,7 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="text-oak-muted">
           <Link href={`/coach/clients/${client.id}`} className="hover:underline">
@@ -80,7 +82,12 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
           {coach && ` · Coach ${coach.split(" ")[0]}`}
         </p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{(client.diet_enabled ? diet.edit?.name : null) ?? program.edit?.name ?? "New plan"}</h1>
-        <p className="mt-1 text-sm text-oak-muted">Excel export comes in Step 6.</p>
+      </div>
+        <ExportButton
+          clientId={client.id}
+          draft={diet.edit?.status === "draft" || program.edit?.status === "draft"}
+          label="Export to Excel"
+        />
       </div>
 
       <DietSwitch clientId={client.id} enabled={client.diet_enabled} />

@@ -1,6 +1,6 @@
 # Oak Fitness check-in app
 
-Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; Steps 2 to 5 are done: skeleton, email sign-in links, the three roles, the database with its access rules, weekly check-ins, and diet plans and programs.
+Next.js (App Router) + Tailwind + Supabase. See `SPEC.md` for the full plan; Steps 2 to 6 are done: skeleton, email sign-in links, the three roles, the database with its access rules, weekly check-ins, diet plans and programs, and the Excel export.
 
 ## What's here
 
@@ -63,6 +63,15 @@ Saving a plan as live archives the client's previous live plan (kept, not delete
 - `/coach/plans/<client>` (coach/admin): the Plan builder. Edits save as you leave each field. Editing a live plan changes the client's app right away; **Start new version / Start new block** copies it to a draft, and **Save + send to client** makes the draft live and archives the old one.
 - `/plan` (client): diet by day type with portions and totals; program by day and week, logging performance on each exercise.
 - **Diet coaching switch** (top of the Plan builder, per client, on by default): off means programming only. The client's app hides the Diet tab and the Food list; the diet plan is kept for if it's turned back on.
+
+## Step 6: Excel export
+
+`/export/<client id>` downloads a client's plan as `.xlsx` (client: their own; coach: their clients; admin: anyone). Buttons: **Excel** on My plan, **Export to Excel** in the Plan builder (includes a draft being edited), **Export history** on the check-in review.
+
+- `src/lib/export/build.ts` follows SPEC.md's Excel section and `reference/build_export.py`. Overview, Start Here and Program are filled into the template's own tabs (a fifth day and beyond copies the Day A block 12 rows down; up to 10 exercises a day). Diet Plan, Meal Examples, Food List, Check-ins and Food Macros are written by code with live formulas, each with its value stored so phone previews show numbers.
+- Programming-only clients (diet switched off) get Overview, Program and Check-ins only.
+- `src/lib/export/template.ts` opens the template: its logo drawing (saved by openpyxl) is one ExcelJS can't read, so it's taken out and re-added at the same cell. After saving, a stray `editAs` attribute ExcelJS writes on the logo is removed, so Excel doesn't offer to repair the file.
+- Intake test names live in `src/lib/intake.ts`; the Overview tab reads results by those names.
 
 ## Run it locally
 
