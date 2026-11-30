@@ -44,8 +44,11 @@ begin
     );
   end if;
 
-  -- The sign-up trigger made a profile; make sure name and role are right.
-  update public.profiles set full_name = p_name, role = p_role where id = uid;
+  -- The sign-up trigger made a profile for new accounts. Accounts made before
+  -- the profiles table existed have none, so create it here if missing.
+  insert into public.profiles (id, email, full_name, role)
+  values (uid, lower(p_email), p_name, p_role)
+  on conflict (id) do update set full_name = excluded.full_name, role = excluded.role;
   return uid;
 end;
 $$;
