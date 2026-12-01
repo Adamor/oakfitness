@@ -93,6 +93,10 @@ Saving a plan as live archives the client's previous live plan (kept, not delete
 | `RESEND_API_KEY` | yes (Step 4) | yes |
 | `EMAIL_FROM` | after the domain is verified | `Oak Fitness <coach@oakfitness.nyc>` or similar |
 
+## Launch
+
+Step-by-step: [LAUNCH.md](LAUNCH.md). Production gets the migrations plus one admin (`supabase/bootstrap-admin.sql`), never `seed.sql`. Admins add everyone else from the Team screen, and can permanently delete a client who has left (account, check-ins, plans and photo files). The privacy page (`/privacy`, linked from sign-in) shows `CONTACT_EMAIL` for deletion requests.
+
 ## Run it locally
 
 ```bash

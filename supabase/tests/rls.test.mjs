@@ -199,6 +199,13 @@ check("Dana keeps her check-ins, now coached by Alyssa",
   (await count("alyssa", `select * from check_ins where client_id='${ids.dana}'`)) === 2);
 check("The review stays, reviewer left blank",
   (await db.query(`select reviewed_at is not null r, reviewed_by from check_ins where client_id='${ids.dana}' and week=11`)).rows[0].r === true);
+// Remove client (Team → Remove → Delete permanently): deleting the account removes everything of theirs.
+const samId = ids.sam;
+await db.exec(`insert into intake_assessments (client_id, primary_goal) values ('${samId}', 'x'); insert into diet_plans (client_id, name, status) values ('${samId}', 'Sam plan', 'live')`);
+await db.exec(`delete from auth.users where id='${samId}'`);
+const left = (await db.query(`select (select count(*) from profiles where id=$1) + (select count(*) from clients where id=$1) + (select count(*) from check_ins where client_id=$1) + (select count(*) from diet_plans where client_id=$1) + (select count(*) from intake_assessments where client_id=$1) as n`, [samId])).rows[0].n;
+check("Deleting a client's account removes their profile, check-ins, plans and intake", Number(left) === 0, String(left));
+check("Other clients are untouched", (await db.query(`select count(*)::int n from check_ins where client_id=$1`, [J])).rows[0].n >= 8);
 check("Arthur deletes a check-in", !(await rejects("arthur", `delete from check_ins where client_id='${J}' and week=13`)));
 
 console.log(`\n${pass} passed, ${fail} failed`);

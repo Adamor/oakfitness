@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { SignInForm } from "./sign-in-form";
 
@@ -20,6 +21,13 @@ export default async function SignInPage({
           Enter your email and we&apos;ll send you a one-tap sign-in link.
         </p>
         <SignInForm linkError={error === "link"} />
+        <p className="mt-6 border-t border-oak-line pt-4 text-sm text-oak-muted">
+          We keep your check-ins, weights and progress photos private: only you, your coach and Oak Fitness&apos;s owners can
+          see them. You can ask us to delete them any time.{" "}
+          <Link href="/privacy" className="font-semibold text-oak-olive underline">
+            Privacy
+          </Link>
+        </p>
       </div>
     </main>
   );

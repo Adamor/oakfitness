@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import type { Role } from "@/lib/auth";
-import { assignCoach, changeRole, invitePerson, removeStaff, sendTestReminder, type TeamState } from "./actions";
+import { assignCoach, changeRole, invitePerson, removeClient, removeStaff, sendTestReminder, type TeamState } from "./actions";
 
 export type Person = {
   id: string;
@@ -92,6 +92,7 @@ export function PersonRow({ p, coaches, isMe }: { p: Person; coaches: Person[]; 
       setError(res.status === "error" ? res.message ?? "Something went wrong." : null);
     });
   const staff = p.role !== "client";
+  const [typed, setTyped] = useState("");
 
   return (
     <tr className={`border-b border-oak-line align-middle ${pending ? "opacity-60" : ""}`}>
@@ -150,12 +151,46 @@ export function PersonRow({ p, coaches, isMe }: { p: Person; coaches: Person[]; 
         )}
       </td>
       <td className="px-3 py-3 text-right">
-        {staff && !isMe && !removing && (
+        {!isMe && !removing && (
           <button type="button" onClick={() => setRemoving(true)} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-oak-muted hover:bg-oak-stone hover:text-oak-required">
             Remove
           </button>
         )}
-        {removing && (
+        {removing && !staff && (
+          <div className="ml-auto flex max-w-sm flex-col items-end gap-2 rounded-xl bg-oak-required/5 p-3 text-left">
+            <p className="text-sm">
+              <span className="font-semibold">Permanently delete {p.name}?</span> This removes their sign-in, every check-in and
+              progress photo, their plans and their intake. It can&apos;t be undone. Download their Excel file first if you want a
+              copy.
+            </p>
+            <label className="w-full text-sm">
+              <span className="font-semibold">Type {p.name} to confirm</span>
+              <input value={typed} onChange={(e) => setTyped(e.target.value)} className={`${input} mt-1`} autoComplete="off" />
+            </label>
+            {error && (
+              <p role="alert" className="w-full rounded-lg bg-oak-required/10 px-3 py-2 text-sm font-medium text-oak-required">
+                {error}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <a href={`/export/${p.id}`} download className="rounded-lg border border-oak-line bg-white px-3 py-1.5 text-sm font-semibold">
+                Excel copy
+              </a>
+              <button type="button" onClick={() => { setRemoving(false); setError(null); setTyped(""); }} disabled={pending} className="rounded-lg border border-oak-line bg-white px-3 py-1.5 text-sm font-semibold">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pending || typed.trim().toLowerCase() !== p.name.trim().toLowerCase()}
+                onClick={() => run(() => removeClient(p.id, typed))}
+                className="rounded-lg bg-oak-required px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
+              >
+                {pending ? "Deleting…" : "Delete permanently"}
+              </button>
+            </div>
+          </div>
+        )}
+        {removing && staff && (
           <div className="ml-auto flex max-w-sm flex-col items-end gap-2 rounded-xl bg-oak-stone p-3 text-left">
             <p className="text-sm">
               Remove <span className="font-semibold">{p.name}</span>? They won&apos;t be able to sign in. Check-ins they reviewed and plans
