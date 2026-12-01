@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Saturday-morning and Sunday-evening check-in reminders (vercel.json crons).
+ * Saturday 9am and Sunday 6pm (Eastern) check-in reminders: Vercel Schedules in vercel.json.
  * Vercel calls this with "Authorization: Bearer <CRON_SECRET>"; anyone else
  * gets 401. Emails every active client who hasn't checked in since Monday.
  */

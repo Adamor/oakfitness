@@ -58,7 +58,7 @@ Also add `CONTACT_EMAIL` to **Preview**, so the dev app's privacy page shows it 
 - [ ] On the phone: **Add to Home screen**, open the app from the icon, and send a full check-in with 3 photos.
 - [ ] On the laptop: the check-in is in **Check-ins → To review**. Reply; the reply email arrives on your phone.
 - [ ] **Team → your test client → Remove → Delete permanently**. Their check-in and photos are gone (SPEC: "send yourself a full check-in on production, then delete it").
-- [ ] **Vercel → Settings → Cron Jobs**: two reminder jobs are listed (Saturday and Sunday).
+- [ ] **Vercel → Schedules** (press Ctrl+K / ⌘K and type "schedules" if you can't find it): `reminders-saturday` and `reminders-sunday` are listed. Press **Run Schedule** on one: with no clients missing a check-in it emails nobody, and its run history shows a success.
 
 ## 7. Invite the team
 
