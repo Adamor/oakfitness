@@ -19,6 +19,7 @@ export async function saveIntake(_prev: IntakeState, f: FormData): Promise<Intak
 
   const startDate = text(f, "start_date");
   const status = f.get("status") === "paused" ? "paused" : "active";
+  const clientType = f.get("client_type") === "in_gym" ? "in_gym" : "online";
   // Row-level security: only this client's coach or an admin can write these.
   const client = await supabase
     .from("clients")
@@ -27,6 +28,7 @@ export async function saveIntake(_prev: IntakeState, f: FormData): Promise<Intak
       initial_goals: text(f, "initial_goals"),
       injuries: text(f, "injuries"),
       status,
+      client_type: clientType,
     })
     .eq("id", clientId)
     .select("id")

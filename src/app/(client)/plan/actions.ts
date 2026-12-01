@@ -2,12 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
+import { getClientSettings } from "@/lib/client-settings";
 import { createClient } from "@/lib/supabase/server";
 import { easternDate } from "@/lib/week";
 
 /** A client logs what they lifted on one exercise in one week. */
 export async function logPerformance(exerciseId: string, week: number, performance: string) {
   await requireRole("client");
+  if ((await getClientSettings()).inGym) return { ok: false as const, error: "Your coach logs your sessions at the gym." };
   const value = performance.trim().slice(0, 200) || null;
   const supabase = await createClient();
   // Only performance and the date: the database won't let a client touch the

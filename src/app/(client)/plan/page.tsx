@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ClientHeader } from "@/components/client-header";
 import { ExportButton } from "@/components/export-button";
 import { getProfile } from "@/lib/auth";
-import { getDietEnabled } from "@/lib/client-settings";
+import { redirect } from "next/navigation";
+import { getClientSettings } from "@/lib/client-settings";
 import {
   DAY_TYPES,
   FOOD_COLUMNS,
@@ -32,7 +33,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const profile = (await getProfile())!;
   const supabase = await createClient();
-  const dietEnabled = await getDietEnabled();
+  const { dietEnabled, inGym } = await getClientSettings();
+  // In-gym clients only use the app for check-ins.
+  if (inGym) redirect("/check-in");
 
   // Row-level security only returns this client's live plan and program.
   const [{ data: diet }, { data: program }, { data: coach }] = await Promise.all([

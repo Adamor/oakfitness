@@ -25,6 +25,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!user) return NextResponse.redirect(new URL("/sign-in", request.url));
   if (!UUID.test(clientId)) return new NextResponse("Not found", { status: 404 });
 
+  // In-gym clients only use the app for check-ins; their coach can still export.
+  if (user.id === clientId) {
+    const { data: me } = await supabase.from("clients").select("client_type").eq("id", clientId).maybeSingle();
+    if (me?.client_type === "in_gym") return NextResponse.redirect(new URL("/check-in", request.url));
+  }
+
   const data = await loadExportData(supabase, clientId, request.nextUrl.searchParams.get("draft") ? "draft" : "live");
   if (!data) return new NextResponse("Not found", { status: 404 });
 
