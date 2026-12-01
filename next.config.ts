@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   },
   // Loaded as plain Node packages rather than bundled.
   serverExternalPackages: ["exceljs", "jszip"],
+  // Coaches upload programming spreadsheets (Plan builder → Import from Excel).
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
 };
 
 export default nextConfig;

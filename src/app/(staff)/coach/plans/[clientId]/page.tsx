@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { DietBuilder, type DietPlan } from "./diet-builder";
 import { ProgramBuilder, type Day, type Entry, type Program } from "./program-builder";
 import { DietSwitch } from "./diet-switch";
+import { ImportPanel } from "./import-panel";
 import { CreateButton } from "./version-bar";
 
 export const metadata: Metadata = { title: "Plan builder" };
@@ -83,11 +84,14 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
         </p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{(client.diet_enabled ? diet.edit?.name : null) ?? program.edit?.name ?? "New plan"}</h1>
       </div>
+        <div className="flex flex-wrap gap-2">
+        <ImportPanel clientId={client.id} />
         <ExportButton
           clientId={client.id}
           draft={diet.edit?.status === "draft" || program.edit?.status === "draft"}
           label="Export to Excel"
         />
+        </div>
       </div>
 
       <DietSwitch clientId={client.id} enabled={client.diet_enabled} />
