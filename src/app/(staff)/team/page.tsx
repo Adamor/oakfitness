@@ -15,10 +15,11 @@ export default async function TeamPage() {
   // Admins see every profile (row-level security).
   const [{ data: profiles }, { data: clients }, { missing }] = await Promise.all([
     supabase.from("profiles").select("id, full_name, email, role, coach_id"),
-    supabase.from("clients").select("id, status"),
+    supabase.from("clients").select("id, status, client_type"),
     clientsMissingCheckIn(supabase),
   ]);
   const status = new Map((clients ?? []).map((c) => [c.id as string, c.status as Person["status"]]));
+  const inGym = new Set((clients ?? []).filter((c) => c.client_type === "in_gym").map((c) => c.id as string));
   const counts = new Map<string, number>();
   for (const p of profiles ?? []) if (p.role === "client" && p.coach_id) counts.set(p.coach_id, (counts.get(p.coach_id) ?? 0) + 1);
   const people: Person[] = (profiles ?? [])
@@ -29,6 +30,7 @@ export default async function TeamPage() {
       role: p.role,
       coach_id: p.coach_id,
       status: status.get(p.id) ?? null,
+      inGym: inGym.has(p.id),
       clientCount: counts.get(p.id) ?? 0,
     }))
     .sort((a, b) => ORDER[a.role as keyof typeof ORDER] - ORDER[b.role as keyof typeof ORDER] || a.name.localeCompare(b.name));
@@ -59,7 +61,7 @@ export default async function TeamPage() {
         </table>
       </section>
       <p className="text-sm text-oak-muted">
-        Pause or restart a client from their Intake page (Clients → the client → Intake and goals). Paused clients get no reminders.
+        Switch a client between online and in the gym, or pause them, on their Intake page (Clients → the client → Intake and goals). Paused clients get no reminders; in-gym clients only see check-ins.
       </p>
 
       <section className="space-y-3 rounded-2xl border border-oak-line bg-white p-5">

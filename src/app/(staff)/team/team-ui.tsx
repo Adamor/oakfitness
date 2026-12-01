@@ -11,6 +11,7 @@ export type Person = {
   role: Role;
   coach_id: string | null;
   status: "active" | "paused" | null;
+  inGym: boolean;
   /** For coaches and admins: how many clients they coach. */
   clientCount: number;
 };
@@ -139,7 +140,9 @@ export function PersonRow({ p, coaches, isMe }: { p: Person; coaches: Person[]; 
       </td>
       <td className="px-3 py-3 text-sm">
         {p.role === "client" ? (
-          p.status === "paused" ? <span className="text-oak-muted">Paused</span> : <span>Active</span>
+          <span className={p.status === "paused" ? "text-oak-muted" : ""}>
+            {p.status === "paused" ? "Paused" : "Active"} · {p.inGym ? "In the gym" : "Online"}
+          </span>
         ) : (
           <span className="text-oak-muted">
             {p.clientCount} client{p.clientCount === 1 ? "" : "s"}

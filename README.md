@@ -82,6 +82,8 @@ Saving a plan as live archives the client's previous live plan (kept, not delete
 - **Reminders**: `vercel.json` runs `/api/cron/reminders` Saturday 14:00 UTC (9–10am Eastern) and Sunday 23:00 UTC (6–7pm Eastern), only on the Production deployment. Active clients without a check-in since Monday get an email. Test addresses (@example.com) are skipped.
 - **Home screen**: `src/app/manifest.ts`, `src/app/icon.png`, `src/app/apple-icon.png`, `public/icons/`. The emblem was cut from the logo in the Excel template.
 
+**Online or in the gym** (per client, on their Intake page, coach or admin): online clients use the whole app. In-gym clients train with their coach in person and only get the weekly check-in and their history; My plan, the food list and the Excel download are hidden and their addresses send them back to Check-in. Their coach still builds, logs and exports their plan, and reminders still go out.
+
 **Vercel environment variables for Step 7** (Settings → Environment Variables):
 
 | Name | Preview | Production |

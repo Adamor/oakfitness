@@ -8,6 +8,7 @@ export type IntakeValues = {
   clientId: string;
   start_date: string | null;
   status: "active" | "paused";
+  client_type: "online" | "in_gym";
   initial_goals: string | null;
   injuries: string | null;
   intake: {
@@ -48,6 +49,25 @@ export function IntakeForm({ v, today }: { v: IntakeValues; today: string }) {
             </select>
           </Field>
         </div>
+        <fieldset>
+          <legend className="text-sm font-semibold">Where they train</legend>
+          <div className="mt-1 grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                ["online", "Online", "The whole app: check-ins, My plan, food list, Excel download."],
+                ["in_gym", "In the gym", "Check-ins and their history only. You still build and export their plan."],
+              ] as const
+            ).map(([value, label, hint]) => (
+              <label key={value} className="flex cursor-pointer gap-3 rounded-xl border border-oak-line p-3 has-[:checked]:border-oak-olive has-[:checked]:bg-oak-sage-light/20">
+                <input type="radio" name="client_type" value={value} defaultChecked={v.client_type === value} className="mt-1 accent-oak-olive" />
+                <span>
+                  <span className="block font-semibold">{label}</span>
+                  <span className="text-sm text-oak-muted">{hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <Field label="Initial goals">
           <textarea name="initial_goals" rows={2} defaultValue={v.initial_goals ?? ""} className={input} />
         </Field>

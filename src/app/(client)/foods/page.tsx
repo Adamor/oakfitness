@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ClientHeader } from "@/components/client-header";
-import { getDietEnabled } from "@/lib/client-settings";
+import { getClientSettings } from "@/lib/client-settings";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Food list" };
@@ -14,8 +14,10 @@ const GROUPS: Record<string, { label: string; cls: string }> = {
 };
 
 export default async function FoodsPage() {
-  // Programming-only clients have no food list.
-  if (!(await getDietEnabled())) redirect("/plan");
+  // Programming-only clients have no food list; in-gym clients only check in.
+  const { dietEnabled, inGym } = await getClientSettings();
+  if (inGym) redirect("/check-in");
+  if (!dietEnabled) redirect("/plan");
 
   const supabase = await createClient();
   const { data } = await supabase
