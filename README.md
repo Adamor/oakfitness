@@ -72,6 +72,7 @@ Saving a plan as live archives the client's previous live plan (kept, not delete
 - Programming-only clients (diet switched off) get Overview, Program and Check-ins only.
 - `src/lib/export/template.ts` opens the template: its logo drawing (saved by openpyxl) is one ExcelJS can't read, so it's taken out and re-added at the same cell. After saving, a stray `editAs` attribute ExcelJS writes on the logo is removed, so Excel doesn't offer to repair the file.
 - Intake test names live in `src/lib/intake.ts`; the Overview tab reads results by those names.
+- **Import from Excel** (Plan builder, coach/admin): `src/lib/export/import.ts` reads a filled-in programming spreadsheet (the template's Overview and Program tabs, or a file from Export to Excel). Overview becomes a new intake assessment; Program becomes a draft program, replacing an unsent draft, for the coach to check and send. Labels are found by their text, so small layout shifts still import.
 
 ## Step 7: finishing screens, reminders, install
 
