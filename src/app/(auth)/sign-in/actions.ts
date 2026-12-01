@@ -41,7 +41,16 @@ export async function sendSignInLink(
         "Too many sign-in emails were sent recently. Wait a few minutes (up to an hour) and try again.",
     };
   }
-  if (error) console.error("signInWithOtp:", error.message);
+  // Setup or server problems (bad API key, email service down) aren't about
+  // whether the address has an account, so it's safe to say so.
+  if (error && (error.status === 401 || error.status === 403 || (error.status ?? 0) >= 500)) {
+    console.error("signInWithOtp:", error.status, error.message);
+    return {
+      status: "error",
+      message: "We couldn't send the email right now. Try again in a few minutes, or tell your coach.",
+    };
+  }
+  if (error) console.error("signInWithOtp:", error.status, error.message);
 
   return { status: "sent", message: email };
 }
