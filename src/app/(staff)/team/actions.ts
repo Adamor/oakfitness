@@ -155,3 +155,62 @@ export async function removeStaff(profileId: string, newCoachId: string | null):
     message: `Removed ${name}.${n ? ` ${n} client${n > 1 ? "s" : ""} ${newCoachId ? "moved to their new coach" : "now have no coach"}.` : ""}`,
   };
 }
+
+/**
+ * Permanently deletes a client who has left and asked (SPEC.md privacy): their
+ * progress photo files first, then their account, which removes their
+ * profile, check-ins, photo records, plans, programs and intake with it.
+ * Admins only. The admin must type the client's name to confirm.
+ */
+export async function removeClient(profileId: string, typedName: string): Promise<TeamState> {
+  await requireRole("admin");
+  const supabase = await createClient();
+  const { data: person } = await supabase.from("profiles").select("id, role, full_name, email").eq("id", profileId).maybeSingle();
+  if (!person) return { status: "error", message: "That client isn't in the app any more." };
+  if (person.role !== "client") return { status: "error", message: "Use Remove on coaches and admins instead." };
+  const name = (person.full_name ?? person.email).trim();
+  if (typedName.trim().toLowerCase() !== name.toLowerCase()) {
+    return { status: "error", message: `Type ${name} exactly to confirm.` };
+  }
+
+  const admin = adminClient();
+  if (!admin) return { status: "error", message: MISSING_KEY_MESSAGE };
+
+  // Photo files live at <client id>/<check-in id>/<file>; the database
+  // doesn't delete files, so remove them here first.
+  const bucket = admin.storage.from("progress-photos");
+  const paths: string[] = [];
+  const top = await bucket.list(profileId, { limit: 1000 });
+  if (top.error) {
+    console.error("removeClient list:", top.error.message);
+    return { status: "error", message: "Couldn't read their photos, so nothing was deleted. Try again." };
+  }
+  for (const entry of top.data ?? []) {
+    if (entry.id) {
+      paths.push(`${profileId}/${entry.name}`);
+      continue;
+    }
+    const inner = await bucket.list(`${profileId}/${entry.name}`, { limit: 1000 });
+    for (const f of inner.data ?? []) if (f.id) paths.push(`${profileId}/${entry.name}/${f.name}`);
+  }
+  for (let i = 0; i < paths.length; i += 100) {
+    const res = await bucket.remove(paths.slice(i, i + 100));
+    if (res.error) {
+      console.error("removeClient photos:", res.error.message);
+      return { status: "error", message: "Couldn't delete all their photos, so their account was kept. Try again." };
+    }
+  }
+
+  const { error } = await admin.auth.admin.deleteUser(profileId);
+  if (error) {
+    console.error("removeClient:", error.message);
+    return { status: "error", message: `Deleted their photos, but Supabase wouldn't remove the account: ${error.message}` };
+  }
+  revalidatePath("/team");
+  revalidatePath("/coach/clients");
+  revalidatePath("/coach/check-ins");
+  return {
+    status: "done",
+    message: `Deleted ${name}: account, check-ins, plans and ${paths.length} photo${paths.length === 1 ? "" : "s"}.`,
+  };
+}
