@@ -40,9 +40,11 @@ for (const f of readdirSync(migDir).sort()) {
   await db.exec(readFileSync(join(migDir, f), "utf8"));
   console.log("applied", f);
 }
-// Supabase grants table privileges to anon/authenticated by default.
+// The migrations grant table access to authenticated themselves. Mimic an
+// older Supabase project, which also granted everything to anon (signed-out):
+// the rules must still keep anon out. Storage grants are Supabase's own.
 await db.exec(`
-  grant all on all tables in schema public to anon, authenticated;
+  grant all on all tables in schema public to anon;
   grant all on storage.objects, storage.buckets to anon, authenticated;
 `);
 await db.exec(readFileSync(join(repo, "supabase/seed.sql"), "utf8"));
