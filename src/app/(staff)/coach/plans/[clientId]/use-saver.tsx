@@ -10,6 +10,8 @@ import { createClient } from "@/lib/supabase/client";
 export function useSaver() {
   const supabase = useMemo(() => createClient(), []);
   const pending = useRef(0);
+  const failed = useRef(false);
+  const waiters = useRef<(() => void)[]>([]);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   const run = useCallback(async <T,>(work: () => PromiseLike<{ error: { message: string } | null; data?: T | null }>) => {
@@ -17,6 +19,10 @@ export function useSaver() {
     setStatus("saving");
     const { error, data } = await work();
     pending.current--;
+    if (error) failed.current = true;
+    if (!pending.current) {
+      waiters.current.splice(0).forEach((w) => w());
+    }
     if (error) {
       console.error(error.message);
       setStatus("error");
@@ -26,7 +32,21 @@ export function useSaver() {
     return { ok: true as const, data };
   }, []);
 
-  return { supabase, run, status };
+  /**
+   * Saves the field being typed in (fields save when you leave them), then
+   * waits for every save to finish. False if any save since the last flush failed.
+   */
+  const flush = useCallback(async () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    // Let the blur handlers start their saves.
+    await new Promise((r) => setTimeout(r, 0));
+    if (pending.current) await new Promise<void>((r) => waiters.current.push(r));
+    const ok = !failed.current;
+    failed.current = false;
+    return ok;
+  }, []);
+
+  return { supabase, run, status, flush };
 }
 
 export function SaveStatus({ status }: { status: ReturnType<typeof useSaver>["status"] }) {

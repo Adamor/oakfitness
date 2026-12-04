@@ -56,7 +56,7 @@ export function DietBuilder({
   foods: Food[];
   liveName: string | null;
 }) {
-  const { supabase, run, status } = useSaver();
+  const { supabase, run, status, flush } = useSaver();
   const [plan, setPlan] = useState(initialPlan);
   const [meals, setMeals] = useState(initialMeals);
   const [day, setDay] = useState<DayType>("med");
@@ -96,12 +96,15 @@ export function DietBuilder({
 
   const lbm = leanBodyMass(plan.body_weight, plan.est_body_fat);
 
-  /** Puts an even split of the day's targets into each of the day's meals. */
-  function fillDay(target: Macros) {
-    const protein = splitEvenly(target.protein, dayMeals.length);
-    const carbs = splitEvenly(target.carbs, dayMeals.length);
-    const fat = splitEvenly(target.fat, dayMeals.length);
-    dayMeals.forEach((m, i) => saveMeal(m.id, { protein: protein[i], carbs: carbs[i], added_fat: fat[i] }));
+  /** Puts an even split of each day type's targets into that day's meals. */
+  function fillDays(targets: Partial<Record<DayType, Macros>>) {
+    for (const [d, target] of Object.entries(targets) as [DayType, Macros][]) {
+      const list = sortMeals(meals.filter((m) => m.day_type === d));
+      const protein = splitEvenly(target.protein, list.length);
+      const carbs = splitEvenly(target.carbs, list.length);
+      const fat = splitEvenly(target.fat, list.length);
+      list.forEach((m, i) => saveMeal(m.id, { protein: protein[i], carbs: carbs[i], added_fat: fat[i] }));
+    }
   }
 
   return (
@@ -111,7 +114,7 @@ export function DietBuilder({
           <h2 className="text-2xl font-bold">Diet plan</h2>
           <SaveStatus status={status} />
         </div>
-        <VersionBar kind="diet" clientId={clientId} id={plan.id} status={initialPlan.status} liveFrom={initialPlan.live_from} liveName={liveName} />
+        <VersionBar kind="diet" clientId={clientId} id={plan.id} status={initialPlan.status} liveFrom={initialPlan.live_from} liveName={liveName} flush={flush} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="rounded-xl bg-oak-stone px-4 py-3 lg:col-span-2">
             <span className="text-sm text-oak-muted">Plan name</span>
@@ -154,8 +157,12 @@ export function DietBuilder({
           onSave={(patch) => savePlan(patch)}
           day={day}
           dayTotals={totals}
-          mealCount={dayMeals.length}
-          onFill={fillDay}
+          mealCounts={{
+            low: meals.filter((m) => m.day_type === "low").length,
+            med: meals.filter((m) => m.day_type === "med").length,
+            high: meals.filter((m) => m.day_type === "high").length,
+          }}
+          onFill={fillDays}
           today={today}
         />
 

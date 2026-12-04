@@ -43,7 +43,7 @@ const TIPS = {
   protein: `Grams of protein per pound of body weight. Oak's range is ${PROTEIN_RANGE.min}–${PROTEIN_RANGE.max}: about 1.0 for lean clients, 0.9 in the middle, 0.8 for higher body fat. Leave empty for the suggestion.`,
   fat: `Added fat only (oils, butter, nuts, avocado), like the meals below. Fat already in protein foods isn't counted, so total fat ends up a bit higher. Usual range ${FAT_PCT_RANGE.min}–${FAT_PCT_RANGE.max}% of calories: lower for lean or very active clients, higher for higher body fat. Leave empty for the suggestion.`,
   days: `Med (training) days get the targets. Low (off) days get ${shiftPct}% fewer carbs, High days ${shiftPct}% more. Protein and added fat stay the same every day.`,
-  fill: "Puts an even share of this day's targets into every meal of the day, replacing what's there. Then adjust by hand, for example more carbs around training and less in the intra-workout shake.",
+  fill: "Puts an even share of each day's targets (Low, Med and High) into every meal of that day, replacing what's there. Then adjust by hand, for example more carbs around training and less in the intra-workout shake.",
 };
 
 export function TargetsPanel({
@@ -55,7 +55,7 @@ export function TargetsPanel({
   onSave,
   day,
   dayTotals,
-  mealCount,
+  mealCounts,
   onFill,
   today,
 }: {
@@ -67,8 +67,8 @@ export function TargetsPanel({
   onSave: (patch: Partial<CalcSettings>) => void;
   day: DayType;
   dayTotals: { protein: number; carbs: number; fat: number; total: number };
-  mealCount: number;
-  onFill: (target: Macros) => void;
+  mealCounts: Record<DayType, number>;
+  onFill: (targets: Partial<Record<DayType, Macros>>) => void;
   today: string;
 }) {
   const r = calculate({
@@ -94,6 +94,7 @@ export function TargetsPanel({
   const activityLabel = ACTIVITY.find((a) => a.value === r?.activity)?.label.toLowerCase() ?? "custom";
   const goalLabel = GOALS.find((g) => g.key === settings.goal)?.label.toLowerCase();
   const med = r?.days.med;
+  const totalMeals = mealCounts.low + mealCounts.med + mealCounts.high;
 
   return (
     <div className="space-y-4 rounded-xl border border-oak-line p-4">
@@ -268,17 +269,32 @@ export function TargetsPanel({
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              disabled={!mealCount}
+              disabled={!totalMeals}
               title={TIPS.fill}
               onClick={() => {
-                if (confirm(`Replace the protein, carbs and added fat of all ${mealCount} ${day}-day meals with an even split of these targets?`))
-                  onFill(r.days[day]);
+                if (
+                  confirm(
+                    `Fill all ${totalMeals} meals (Low, Med and High days) from these targets? This replaces the protein, carbs and added fat already in them.`,
+                  )
+                )
+                  onFill(r.days);
               }}
               className="rounded-xl bg-oak-olive px-4 py-2 font-semibold text-white hover:bg-oak-olive/90 disabled:opacity-50"
             >
-              Fill {day} day meals from targets
+              Fill all meals from targets
             </button>
-            <p className="text-sm text-oak-muted">Splits evenly across the {mealCount} meals; adjust training meals after.</p>
+            <button
+              type="button"
+              disabled={!mealCounts[day]}
+              onClick={() => {
+                if (confirm(`Replace the protein, carbs and added fat of the ${mealCounts[day]} ${day}-day meals with an even split of its targets?`))
+                  onFill({ [day]: r.days[day] });
+              }}
+              className="rounded-xl border border-oak-line bg-white px-4 py-2 font-semibold hover:bg-oak-stone disabled:opacity-50"
+            >
+              Only {day} day
+            </button>
+            <p className="text-sm text-oak-muted">Splits each day evenly across its meals; adjust training meals after.</p>
           </div>
         </>
       )}
