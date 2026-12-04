@@ -199,9 +199,11 @@ check("Alyssa still can't see Marcus (Ella's other client)", (await count("alyss
 check("Jordan sees himself, Ella and Alyssa in profiles", (await count("jordan", "select * from profiles")) === 3);
 check("Coaches see other staff names", (await count("ella", `select * from profiles where id='${ids.phil}'`)) === 1);
 check("...but not other coaches' clients", (await count("ella", `select * from profiles where id='${ids.dana}'`)) === 0);
+await db.exec(`update diet_plans set calorie_target=1800 where client_id='${J}' and status='live'`);
+check("A calorie number in the percent's range is refused", !!(await rejects("ella", `update diet_plans set calorie_target=40 where client_id='${J}' and status='live'`)));
 const settingsCopy = (await as("alyssa", `select copy_diet_plan(id) id from diet_plans where client_id='${J}' and status='live'`)).rows[0].id;
-const s = (await db.query(`select goal, protein_per_lb::float p from diet_plans where id=$1`, [settingsCopy])).rows[0];
-check("A new diet version keeps the calculator settings", s.goal === "both" && s.p === 0.9, JSON.stringify(s));
+const s = (await db.query(`select goal, protein_per_lb::float p, calorie_target from diet_plans where id=$1`, [settingsCopy])).rows[0];
+check("A new diet version keeps the calculator settings", s.goal === "both" && s.p === 0.9 && s.calorie_target === 1800, JSON.stringify(s));
 await db.query(`delete from diet_plans where id=$1`, [settingsCopy]);
 check("Arthur removes the assistant", !(await rejects("arthur", `update profiles set assistant_coach_id=null where id='${J}'`)));
 check("After: Alyssa can't see Jordan's check-ins", (await count("alyssa", `select * from check_ins where client_id='${J}'`)) === 0);

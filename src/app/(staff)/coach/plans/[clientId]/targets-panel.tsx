@@ -8,6 +8,7 @@ import {
   EXPERIENCE,
   FAT_PCT_RANGE,
   GOALS,
+  LIMITS,
   PROTEIN_RANGE,
   calculate,
   type Experience,
@@ -23,6 +24,7 @@ export type CalcSettings = {
   experience: Experience | null;
   activity_multiplier: number | null;
   calorie_adjust_pct: number | null;
+  calorie_target: number | null;
   protein_per_lb: number | null;
   fat_pct: number | null;
 };
@@ -39,7 +41,8 @@ const TIPS = {
   goal: "Mostly lose fat: about 20% below maintenance (25% if very high body fat). Equally: eat at maintenance. Mostly build muscle: a surplus, bigger for beginners. Under-18s are never given a suggested deficit.",
   experience: `Only changes the surplus when building muscle: beginners +25%, intermediate +17%, advanced +12%. Newer lifters can put more extra food into muscle. Leave it unset for beginner.`,
   activity: `Multiplies resting calories to get maintenance. All options assume they lift 3–6 times a week. ${ACTIVITY.map((a) => `${a.label} (×${a.value}): ${a.hint}.`).join(" ")} Not set means Lightly active.`,
-  adjust: "Percent above (+) or below (−) maintenance for training days. Leave empty to use the suggestion from goal and experience. Type your own to override; clear it to go back.",
+  calories: "Training-day calories, if you'd rather set the number yourself (for example 1800). Overrides the percentage. Clear it to go back to the suggestion.",
+  adjust: `Percent above (+) or below (−) maintenance for training days, from ${LIMITS.adjustPct.min} to +${LIMITS.adjustPct.max}. For example −20 for a 20% deficit. Leave empty to use the suggestion from goal and experience. Typing a percentage clears a calorie number set in the box to the left.`,
   protein: `Grams of protein per pound of body weight. Oak's range is ${PROTEIN_RANGE.min}–${PROTEIN_RANGE.max}: about 1.0 for lean clients, 0.9 in the middle, 0.8 for higher body fat. Leave empty for the suggestion.`,
   fat: `Added fat only (oils, butter, nuts, avocado), like the meals below. Fat already in protein foods isn't counted, so total fat ends up a bit higher. Usual range ${FAT_PCT_RANGE.min}–${FAT_PCT_RANGE.max}% of calories: lower for lean or very active clients, higher for higher body fat. Leave empty for the suggestion.`,
   days: `Med (training) days get the targets. Low (off) days get ${shiftPct}% fewer carbs, High days ${shiftPct}% more. Protein and added fat stay the same every day.`,
@@ -81,6 +84,7 @@ export function TargetsPanel({
     experience: settings.experience,
     activity: settings.activity_multiplier,
     adjustPct: settings.calorie_adjust_pct,
+    calorieTarget: settings.calorie_target,
     proteinPerLb: settings.protein_per_lb,
     fatPct: settings.fat_pct,
     today,
@@ -122,9 +126,18 @@ export function TargetsPanel({
               × {r.activity} for {activityLabel} = maintenance <strong>{fmt(r.maintenance)} kcal</strong>
             </li>
             <li>
-              {r.adjustPct === 0 ? "No change" : `${r.adjustPct > 0 ? "+" : "−"}${Math.abs(r.adjustPct)}%`}{" "}
-              {settings.calorie_adjust_pct != null ? "(your setting)" : goalLabel ? `for "${goalLabel}"` : "(no goal picked yet)"} = training-day
-              target <strong>{fmt(r.calories)} kcal</strong>
+              {settings.calorie_target != null ? (
+                <>
+                  Training-day target set by you: <strong>{fmt(r.calories)} kcal</strong> ({r.adjustPct > 0 ? "+" : r.adjustPct < 0 ? "−" : ""}
+                  {Math.abs(r.adjustPct)}% vs maintenance)
+                </>
+              ) : (
+                <>
+                  {r.adjustPct === 0 ? "No change" : `${r.adjustPct > 0 ? "+" : "−"}${Math.abs(r.adjustPct)}%`}{" "}
+                  {settings.calorie_adjust_pct != null ? "(your setting)" : goalLabel ? `for "${goalLabel}"` : "(no goal picked yet)"} =
+                  training-day target <strong>{fmt(r.calories)} kcal</strong>
+                </>
+              )}
             </li>
             <li>
               Protein: {r.proteinPerLb} g × {weightLb} lb = <strong>{med.protein} g</strong>
@@ -191,26 +204,40 @@ export function TargetsPanel({
           </select>
         </label>
         <Num
-          label="Calories vs maintenance (%)"
+          label="Training-day calories (kcal)"
+          tip={TIPS.calories}
+          value={settings.calorie_target}
+          placeholder={r && settings.calorie_target == null ? `${r.calories} from the %` : ""}
+          limits={LIMITS.calorieTarget}
+          onSave={(v) => onSave(v == null ? { calorie_target: null } : { calorie_target: Math.round(v), calorie_adjust_pct: null })}
+        />
+        <Num
+          label="or % vs maintenance"
           tip={TIPS.adjust}
-          value={settings.calorie_adjust_pct}
-          suggested={r?.suggested.adjustPct}
-          signed
-          onSave={(v) => onSave({ calorie_adjust_pct: v == null ? null : Math.round(v) })}
+          value={settings.calorie_target != null ? null : settings.calorie_adjust_pct}
+          placeholder={
+            !r ? "" : settings.calorie_target != null ? `${r.adjustPct} from calories` : `${r.suggested.adjustPct > 0 ? "+" : ""}${r.suggested.adjustPct} suggested`
+          }
+          limits={LIMITS.adjustPct}
+          tooBig="That looks like calories. Put it in the calories box instead."
+          onSave={(v) => onSave({ calorie_adjust_pct: v == null ? null : Math.round(v), ...(v == null ? {} : { calorie_target: null }) })}
         />
         <Num
           label="Protein (g per lb)"
           tip={TIPS.protein}
+          span={1}
           value={settings.protein_per_lb}
-          suggested={r?.suggested.proteinPerLb}
-          step={0.05}
+          placeholder={r ? `${r.suggested.proteinPerLb} suggested` : ""}
+          limits={LIMITS.proteinPerLb}
           onSave={(v) => onSave({ protein_per_lb: v })}
         />
         <Num
-          label="Added fat (% of calories)"
+          label="Added fat (%)"
           tip={TIPS.fat}
+          span={1}
           value={settings.fat_pct}
-          suggested={r?.suggested.fatPct}
+          placeholder={r ? `${r.suggested.fatPct} suggested` : ""}
+          limits={LIMITS.fatPct}
           onSave={(v) => onSave({ fat_pct: v == null ? null : Math.round(v) })}
         />
       </div>
@@ -342,49 +369,67 @@ function Diff({ now, target, unit }: { now: number; target: number; unit: string
   );
 }
 
-/** A number that saves on blur. Empty means "use the suggestion", shown as the placeholder. */
+/**
+ * A number that saves on blur. Empty means "use the suggestion", shown as the
+ * placeholder. Numbers the database would refuse get a message here instead.
+ */
 function Num({
   label,
   tip,
   value,
-  suggested,
+  placeholder,
+  limits,
+  tooBig,
   onSave,
-  step,
-  signed,
+  span = 2,
 }: {
   label: string;
   tip: string;
   value: number | null;
-  suggested: number | undefined;
+  placeholder: string;
+  limits: { min: number; max: number };
+  /** Message for a number far above the range (a likely mix-up). */
+  tooBig?: string;
   onSave: (v: number | null) => void;
-  step?: number;
-  signed?: boolean;
+  span?: 1 | 2;
 }) {
   const shown = value == null ? "" : String(Number(value));
   const [v, setV] = useState(shown);
   const [last, setLast] = useState(shown);
+  const [error, setError] = useState<string | null>(null);
   if (shown !== last) {
     setLast(shown);
     setV(shown);
   }
-  const placeholder = suggested == null ? "" : `${signed && suggested > 0 ? "+" : ""}${suggested} suggested`;
+  function commit() {
+    if (v === shown) return setError(null);
+    if (!v.trim()) {
+      setError(null);
+      return onSave(null);
+    }
+    const n = Number(v.replace(",", "."));
+    if (!Number.isFinite(n)) return setError("Enter a number.");
+    if (n < limits.min || n > limits.max) {
+      return setError(tooBig && Math.abs(n) > 100 ? tooBig : `Enter a number from ${limits.min} to ${limits.max}.`);
+    }
+    setError(null);
+    onSave(n);
+  }
   return (
-    <label className="text-sm lg:col-span-2">
+    <label className={`text-sm ${span === 2 ? "lg:col-span-2" : ""}`}>
       <Label tip={tip}>{label}</Label>
       <input
-        type="number"
-        step={step ?? 1}
+        type="text"
+        inputMode="decimal"
         value={v}
         placeholder={placeholder}
+        aria-invalid={!!error}
         onChange={(e) => setV(e.target.value)}
-        onBlur={() => {
-          if (v === shown) return;
-          const n = Number(v);
-          onSave(v.trim() && Number.isFinite(n) ? n : null);
-        }}
+        onBlur={commit}
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-        className={field}
+        className={`${field} ${error ? "border-oak-required" : ""}`}
       />
+      {error && <span className="mt-1 block text-oak-required">{error}</span>}
     </label>
   );
 }
