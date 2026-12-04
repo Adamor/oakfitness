@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { firstName, requireRole, type Profile } from "@/lib/auth";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
+import { calculate, spreadOverMeals, type Sex } from "@/lib/diet-calculator";
 import { easternDate } from "@/lib/week";
 
 type Result = { ok: true; message?: string } | { ok: false; error: string };
@@ -24,7 +25,7 @@ const fail = (where: string, message?: string): Result => {
 };
 
 const STARTER_MEALS = [
-  ...[1, 2, 3, 4, 5].map((n) => ({ day_type: "low", section: "regular", name: `Meal ${n}`, position: n, timing: null })),
+  ...[1, 2, 3, 4, 5].map((n) => ({ day_type: "low" as const, section: "regular", name: `Meal ${n}`, position: n, timing: null })),
   ...(["med", "high"] as const).flatMap((day) => [
     { day_type: day, section: "training", name: "Pre-workout meal", position: 1, timing: "1 to 1.5 hrs before" },
     { day_type: day, section: "training", name: "Intra-workout shake", position: 2, timing: "Sip during" },
@@ -33,17 +34,55 @@ const STARTER_MEALS = [
   ]),
 ];
 
-/** A first diet plan with the usual meals and empty targets. */
+/**
+ * A first diet plan with the usual meals. When the client has a check-in
+ * weight, the meals start filled from the targets calculator (at maintenance
+ * until the coach picks a goal), so the coach adjusts rather than starts from zero.
+ */
 export async function createDietPlan(clientId: string): Promise<Result> {
   const coach = await requireRole("coach", "admin");
   const supabase = await createClient();
+  const [{ data: stats }, { data: latest }] = await Promise.all([
+    supabase.from("clients").select("sex, birth_date, height_in").eq("id", clientId).maybeSingle(),
+    supabase
+      .from("check_ins")
+      .select("current_weight")
+      .eq("client_id", clientId)
+      .not("current_weight", "is", null)
+      .order("week", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  const weight = latest?.current_weight != null ? Number(latest.current_weight) : null;
+  const targets = calculate({
+    sex: (stats?.sex ?? null) as Sex | null,
+    birthDate: stats?.birth_date ?? null,
+    heightIn: stats?.height_in != null ? Number(stats.height_in) : null,
+    weightLb: weight,
+    bodyFat: null,
+    goal: null,
+    experience: null,
+    activity: null,
+    adjustPct: null,
+    calorieTarget: null,
+    proteinPerLb: null,
+    fatPct: null,
+    today: easternDate(),
+  });
+
   const { data: plan, error } = await supabase
     .from("diet_plans")
-    .insert({ client_id: clientId, name: "Diet plan", status: "draft", created_by: coach.id })
+    .insert({ client_id: clientId, name: "Diet plan", status: "draft", created_by: coach.id, body_weight: weight })
     .select("id")
     .single();
   if (error || !plan) return fail("createDietPlan", error?.message);
-  const meals = await supabase.from("diet_meals").insert(STARTER_MEALS.map((m) => ({ ...m, plan_id: plan.id })));
+  const filled = new Map(targets ? spreadOverMeals(STARTER_MEALS, targets.days).map((f) => [f.meal, f]) : []);
+  const meals = await supabase.from("diet_meals").insert(
+    STARTER_MEALS.map((m) => {
+      const f = filled.get(m);
+      return { ...m, plan_id: plan.id, ...(f ? { protein: f.protein, carbs: f.carbs, added_fat: f.added_fat } : {}) };
+    }),
+  );
   if (meals.error) return fail("createDietPlan meals", meals.error.message);
   return done(clientId);
 }

@@ -13,7 +13,7 @@ import {
   type Meal,
   type Section,
 } from "@/lib/plans";
-import { splitEvenly, type Macros } from "@/lib/diet-calculator";
+import { spreadOverMeals, type Macros } from "@/lib/diet-calculator";
 import { TargetsPanel, type CalcSettings, type ClientStats } from "./targets-panel";
 import { SaveStatus, useSaver } from "./use-saver";
 import { VersionBar } from "./version-bar";
@@ -46,10 +46,13 @@ export function DietBuilder({
   liveName,
   stats,
   today,
+  checkInWeight,
 }: {
   clientId: string;
   athlete: string;
   stats: ClientStats;
+  /** The latest check-in weight, used when the plan has no body weight. */
+  checkInWeight: { weight: number; week: number } | null;
   today: string;
   plan: DietPlan;
   meals: Meal[];
@@ -98,13 +101,8 @@ export function DietBuilder({
 
   /** Puts an even split of each day type's targets into that day's meals. */
   function fillDays(targets: Partial<Record<DayType, Macros>>) {
-    for (const [d, target] of Object.entries(targets) as [DayType, Macros][]) {
-      const list = sortMeals(meals.filter((m) => m.day_type === d));
-      const protein = splitEvenly(target.protein, list.length);
-      const carbs = splitEvenly(target.carbs, list.length);
-      const fat = splitEvenly(target.fat, list.length);
-      list.forEach((m, i) => saveMeal(m.id, { protein: protein[i], carbs: carbs[i], added_fat: fat[i] }));
-    }
+    for (const f of spreadOverMeals(sortMeals(meals), targets))
+      saveMeal(f.meal.id, { protein: f.protein, carbs: f.carbs, added_fat: f.added_fat });
   }
 
   return (
@@ -152,6 +150,8 @@ export function DietBuilder({
           clientId={clientId}
           stats={stats}
           weightLb={plan.body_weight != null ? Number(plan.body_weight) : null}
+          checkInWeight={checkInWeight}
+          emptyMeals={meals.every((m) => !Number(m.protein) && !Number(m.carbs) && !Number(m.added_fat))}
           bodyFat={plan.est_body_fat != null ? Number(plan.est_body_fat) : null}
           settings={plan}
           onSave={(patch) => savePlan(patch)}

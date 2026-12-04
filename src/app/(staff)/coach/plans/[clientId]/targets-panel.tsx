@@ -10,6 +10,7 @@ import {
   GOALS,
   LIMITS,
   PROTEIN_RANGE,
+  ageOn,
   calculate,
   type Experience,
   type Goal,
@@ -52,7 +53,9 @@ const TIPS = {
 export function TargetsPanel({
   clientId,
   stats,
-  weightLb,
+  weightLb: planWeight,
+  checkInWeight,
+  emptyMeals,
   bodyFat,
   settings,
   onSave,
@@ -65,6 +68,9 @@ export function TargetsPanel({
   clientId: string;
   stats: ClientStats;
   weightLb: number | null;
+  checkInWeight: { weight: number; week: number } | null;
+  /** True when no meal has any protein, carbs or fat yet. */
+  emptyMeals: boolean;
   bodyFat: number | null;
   settings: CalcSettings;
   onSave: (patch: Partial<CalcSettings>) => void;
@@ -74,6 +80,8 @@ export function TargetsPanel({
   onFill: (targets: Partial<Record<DayType, Macros>>) => void;
   today: string;
 }) {
+  const fromCheckIn = planWeight == null && checkInWeight != null;
+  const weightLb = planWeight ?? checkInWeight?.weight ?? null;
   const r = calculate({
     sex: stats.sex,
     birthDate: stats.birth_date,
@@ -92,25 +100,56 @@ export function TargetsPanel({
 
   const facts = [
     stats.sex && (stats.sex === "male" ? "Male" : "Female"),
-    r?.age != null && `${r.age} yrs`,
+    ageOn(stats.birth_date, today) != null && `${ageOn(stats.birth_date, today)} yrs`,
     stats.height_in != null && feetInches(Number(stats.height_in)),
   ].filter(Boolean);
   const activityLabel = ACTIVITY.find((a) => a.value === r?.activity)?.label.toLowerCase() ?? "custom";
   const goalLabel = GOALS.find((g) => g.key === settings.goal)?.label.toLowerCase();
   const med = r?.days.med;
   const totalMeals = mealCounts.low + mealCounts.med + mealCounts.high;
+  const fillAll = () => {
+    if (!r) return;
+    const ask = emptyMeals
+      ? null
+      : `Fill all ${totalMeals} meals (Low, Med and High days) from these targets? This replaces the protein, carbs and added fat already in them.`;
+    if (!ask || confirm(ask)) onFill(r.days);
+  };
+  const cantFill = !r ? "Enter the client's body weight above first." : !totalMeals ? "Add meals first." : null;
 
   return (
     <div className="space-y-4 rounded-xl border border-oak-line p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-lg font-bold">Targets calculator</h3>
-        <p className="text-sm text-oak-muted">
-          {facts.length ? `${facts.join(" · ")} (from intake)` : "No sex, age or height yet."}{" "}
-          <Link href={`/coach/clients/${clientId}/intake`} className="font-semibold text-oak-olive hover:underline">
-            {facts.length === 3 ? "Edit" : "Add on Intake"}
-          </Link>
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-lg font-bold">Targets calculator</h3>
+          <p className="text-sm text-oak-muted">
+            {facts.length ? `${facts.join(" · ")} (from intake)` : "No sex, age or height yet."}{" "}
+            <Link href={`/coach/clients/${clientId}/intake`} className="font-semibold text-oak-olive hover:underline">
+              {facts.length === 3 ? "Edit" : "Add on Intake"}
+            </Link>
+            {fromCheckIn && ` · Using ${checkInWeight!.weight} lb from the week ${checkInWeight!.week} check-in; enter a body weight above to change it.`}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={!!cantFill}
+          title={cantFill ?? TIPS.fill}
+          onClick={fillAll}
+          className="rounded-xl bg-oak-olive px-4 py-2 font-semibold text-white hover:bg-oak-olive/90 disabled:opacity-50"
+        >
+          Fill all meals from targets
+        </button>
       </div>
+      {r && emptyMeals && totalMeals > 0 && (
+        <p className="rounded-lg border border-oak-olive/40 bg-oak-sage-light/30 px-4 py-3 text-sm">
+          <strong>The meals are empty.</strong> Press <strong>Fill all meals from targets</strong> to start from the numbers below, then
+          adjust any meal by hand.
+        </p>
+      )}
+      {cantFill && !r && (
+        <p className="rounded-lg bg-oak-amber-bg px-4 py-3 text-sm text-oak-amber">
+          No body weight yet: enter it in Body weight above (or wait for their first check-in) and the targets appear here.
+        </p>
+      )}
 
       {r && med ? (
         <div className="rounded-lg bg-oak-stone px-4 py-3 text-sm">
@@ -154,12 +193,7 @@ export function TargetsPanel({
           </ol>
           <p className="mt-1 text-oak-muted">A starting point: adjust from check-ins. Hover the ⓘ marks for what each setting does.</p>
         </div>
-      ) : (
-        <p className="rounded-lg bg-oak-stone px-4 py-3 text-sm">
-          Works out daily calories, protein, carbs and added fat from the client&apos;s body weight, stats, goal and activity. Enter
-          their body weight above to start.
-        </p>
-      )}
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <label className="text-sm lg:col-span-2">
@@ -296,22 +330,6 @@ export function TargetsPanel({
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              disabled={!totalMeals}
-              title={TIPS.fill}
-              onClick={() => {
-                if (
-                  confirm(
-                    `Fill all ${totalMeals} meals (Low, Med and High days) from these targets? This replaces the protein, carbs and added fat already in them.`,
-                  )
-                )
-                  onFill(r.days);
-              }}
-              className="rounded-xl bg-oak-olive px-4 py-2 font-semibold text-white hover:bg-oak-olive/90 disabled:opacity-50"
-            >
-              Fill all meals from targets
-            </button>
-            <button
-              type="button"
               disabled={!mealCounts[day]}
               onClick={() => {
                 if (confirm(`Replace the protein, carbs and added fat of the ${mealCounts[day]} ${day}-day meals with an even split of its targets?`))
@@ -321,7 +339,9 @@ export function TargetsPanel({
             >
               Only {day} day
             </button>
-            <p className="text-sm text-oak-muted">Splits each day evenly across its meals; adjust training meals after.</p>
+            <p className="text-sm text-oak-muted">
+              Fill all (top) or only this day: splits each day evenly across its meals. Coaches can change any meal afterwards.
+            </p>
           </div>
         </>
       )}
