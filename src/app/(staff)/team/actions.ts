@@ -74,7 +74,7 @@ export async function changeRole(profileId: string, role: Role): Promise<TeamSta
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
-    .update({ role, ...(role === "client" ? {} : { coach_id: null }) })
+    .update({ role, ...(role === "client" ? {} : { coach_id: null, assistant_coach_id: null }) })
     .eq("id", profileId);
   if (error) {
     console.error("changeRole:", error.message);
@@ -84,16 +84,40 @@ export async function changeRole(profileId: string, role: Role): Promise<TeamSta
   return { status: "done" };
 }
 
-/** Assigns (or removes) a client's coach. Admins only. */
-export async function assignCoach(clientId: string, coachId: string | null): Promise<TeamState> {
+/**
+ * Assigns (or removes) a client's main or assistant coach. Admins only.
+ * One person can't be both: making the assistant the main coach clears the
+ * assistant, and the reverse is refused.
+ */
+export async function assignCoach(
+  clientId: string,
+  coachId: string | null,
+  which: "main" | "assistant" = "main",
+): Promise<TeamState> {
   await requireRole("admin");
   const supabase = await createClient();
-  const { error } = await supabase.from("profiles").update({ coach_id: coachId }).eq("id", clientId).eq("role", "client");
+  const { data: client } = await supabase
+    .from("profiles")
+    .select("coach_id, assistant_coach_id")
+    .eq("id", clientId)
+    .eq("role", "client")
+    .maybeSingle();
+  if (!client) return { status: "error", message: "That client isn't in the app any more." };
+
+  let patch: { coach_id?: string | null; assistant_coach_id?: string | null };
+  if (which === "assistant") {
+    if (coachId && coachId === client.coach_id) return { status: "error", message: "That's already their main coach." };
+    patch = { assistant_coach_id: coachId };
+  } else {
+    patch = { coach_id: coachId, ...(coachId && coachId === client.assistant_coach_id ? { assistant_coach_id: null } : {}) };
+  }
+  const { error } = await supabase.from("profiles").update(patch).eq("id", clientId).eq("role", "client");
   if (error) {
     console.error("assignCoach:", error.message);
     return { status: "error", message: "Couldn't change the coach." };
   }
   revalidatePath("/team");
+  revalidatePath("/coach/clients");
   return { status: "done" };
 }
 
@@ -129,7 +153,19 @@ export async function removeStaff(profileId: string, newCoachId: string | null):
     const { data: next } = await supabase.from("profiles").select("role").eq("id", newCoachId).maybeSingle();
     if (!next || next.role === "client") return { status: "error", message: "Their clients can only move to a coach or admin." };
   }
-  // Hand over their clients first (as the signed-in admin).
+  // Hand over their clients first (as the signed-in admin). Where the new
+  // coach was already the assistant, they become the main coach instead.
+  if (newCoachId) {
+    const clash = await supabase
+      .from("profiles")
+      .update({ assistant_coach_id: null })
+      .eq("coach_id", profileId)
+      .eq("assistant_coach_id", newCoachId);
+    if (clash.error) {
+      console.error("removeStaff assistant clash:", clash.error.message);
+      return { status: "error", message: "Couldn't move their clients, so nothing was removed." };
+    }
+  }
   const moved = await supabase
     .from("profiles")
     .update({ coach_id: newCoachId })

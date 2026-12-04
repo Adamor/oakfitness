@@ -10,10 +10,14 @@ export type Person = {
   email: string;
   role: Role;
   coach_id: string | null;
+  /** A second coach who works with this client too (same access). */
+  assistant_coach_id: string | null;
   status: "active" | "paused" | null;
   inGym: boolean;
   /** For coaches and admins: how many clients they coach. */
   clientCount: number;
+  /** For coaches and admins: how many clients they assist. */
+  assistingCount: number;
 };
 
 const input =
@@ -26,7 +30,7 @@ export function InviteForm({ coaches }: { coaches: Person[] }) {
     <form action={action} className="space-y-3 rounded-2xl border border-oak-line bg-white p-5">
       <div>
         <h2 className="text-xl font-bold">Add someone to the app</h2>
-        <p className="text-sm text-oak-muted">They get an email with a sign-in link. Coaches see only the clients assigned to them.</p>
+        <p className="text-sm text-oak-muted">They get an email with a sign-in link. Coaches see only the clients they coach or assist.</p>
       </div>
       <input type="hidden" name="role" value={role} />
       <div role="radiogroup" aria-label="Role" className="inline-grid grid-cols-3 gap-1 rounded-xl bg-oak-stone p-1">
@@ -121,20 +125,38 @@ export function PersonRow({ p, coaches, isMe }: { p: Person; coaches: Person[]; 
       </td>
       <td className="px-3 py-3">
         {p.role === "client" ? (
-          <select
-            aria-label={`Coach for ${p.name}`}
-            value={p.coach_id ?? ""}
-            disabled={pending}
-            onChange={(e) => run(() => assignCoach(p.id, e.target.value || null))}
-            className={`${input} w-44`}
-          >
-            <option value="">Not assigned</option>
-            {coaches.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-col gap-1.5">
+            <select
+              aria-label={`Coach for ${p.name}`}
+              value={p.coach_id ?? ""}
+              disabled={pending}
+              onChange={(e) => run(() => assignCoach(p.id, e.target.value || null))}
+              className={`${input} w-44`}
+            >
+              <option value="">Not assigned</option>
+              {coaches.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label={`Assistant coach for ${p.name}`}
+              value={p.assistant_coach_id ?? ""}
+              disabled={pending}
+              onChange={(e) => run(() => assignCoach(p.id, e.target.value || null, "assistant"))}
+              className={`${input} w-44 text-sm ${p.assistant_coach_id ? "" : "text-oak-muted"}`}
+            >
+              <option value="">No assistant</option>
+              {coaches
+                .filter((c) => c.id !== p.coach_id)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    Assistant: {c.name}
+                  </option>
+                ))}
+            </select>
+          </div>
         ) : (
           <span className="text-oak-muted">—</span>
         )}
@@ -147,6 +169,7 @@ export function PersonRow({ p, coaches, isMe }: { p: Person; coaches: Person[]; 
         ) : (
           <span className="text-oak-muted">
             {p.clientCount} client{p.clientCount === 1 ? "" : "s"}
+            {p.assistingCount > 0 && ` · assists ${p.assistingCount}`}
           </span>
         )}
       </td>

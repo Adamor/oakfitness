@@ -9,6 +9,9 @@ export type IntakeValues = {
   start_date: string | null;
   status: "active" | "paused";
   client_type: "online" | "in_gym";
+  sex: "male" | "female" | null;
+  birth_date: string | null;
+  height_in: number | null;
   initial_goals: string | null;
   injuries: string | null;
   intake: {
@@ -68,6 +71,44 @@ export function IntakeForm({ v, today }: { v: IntakeValues; today: string }) {
             ))}
           </div>
         </fieldset>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Sex">
+            <select name="sex" defaultValue={v.sex ?? ""} className={input}>
+              <option value="">Not set</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
+          </Field>
+          <Field label="Date of birth">
+            <input type="date" name="birth_date" max={today} defaultValue={v.birth_date ?? ""} className={input} />
+          </Field>
+          <div>
+            <span className="text-sm font-semibold">Height</span>
+            <div className="flex gap-2">
+              <label className="flex-1">
+                <span className="sr-only">Feet</span>
+                <input
+                  name="height_ft"
+                  inputMode="numeric"
+                  placeholder="ft"
+                  defaultValue={v.height_in != null ? Math.floor(v.height_in / 12) : ""}
+                  className={input}
+                />
+              </label>
+              <label className="flex-1">
+                <span className="sr-only">Inches</span>
+                <input
+                  name="height_inches"
+                  inputMode="decimal"
+                  placeholder="in"
+                  defaultValue={v.height_in != null ? Math.round((v.height_in % 12) * 10) / 10 : ""}
+                  className={input}
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+        <p className="-mt-2 text-sm text-oak-muted">Used by the diet plan&apos;s targets calculator.</p>
         <Field label="Initial goals">
           <textarea name="initial_goals" rows={2} defaultValue={v.initial_goals ?? ""} className={input} />
         </Field>

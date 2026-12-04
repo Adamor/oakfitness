@@ -13,7 +13,7 @@ type Row = {
   status: "active" | "paused";
   diet_enabled: boolean;
   client_type: "online" | "in_gym";
-  profile: { full_name: string | null; email: string; coach_id: string | null } | null;
+  profile: { full_name: string | null; email: string; coach_id: string | null; assistant_coach_id: string | null } | null;
   check_ins: { week: number; sent_at: string; reviewed_at: string | null }[];
 };
 
@@ -22,10 +22,10 @@ export default async function CoachClientsPage() {
   // Row-level security: coaches get their own clients, admins get everyone.
   const { data, error } = await supabase
     .from("clients")
-    .select("id, status, diet_enabled, client_type, profile:profiles!clients_id_fkey(full_name, email, coach_id), check_ins(week, sent_at, reviewed_at)")
+    .select("id, status, diet_enabled, client_type, profile:profiles!clients_id_fkey(full_name, email, coach_id, assistant_coach_id), check_ins(week, sent_at, reviewed_at)")
     .returns<Row[]>();
   if (error) console.error("clients list:", error.message);
-  const coaches = await coachNames(supabase, (data ?? []).map((c) => c.profile?.coach_id));
+  const coaches = await coachNames(supabase, (data ?? []).flatMap((c) => [c.profile?.coach_id, c.profile?.assistant_coach_id]));
   const weekStart = startOfCheckInWeek();
 
   const rows = (data ?? []).map((c) => {
@@ -72,6 +72,7 @@ export default async function CoachClientsPage() {
                   <span className="block font-semibold">{c.name}</span>
                   <span className="text-sm text-oak-muted">
                     Coach {coaches.get(c.profile?.coach_id ?? "")?.split(" ")[0] ?? "not assigned"}
+                    {c.profile?.assistant_coach_id && ` + ${coaches.get(c.profile.assistant_coach_id)?.split(" ")[0] ?? "assistant"}`}
                     {c.client_type === "in_gym" ? " · in the gym" : !c.diet_enabled ? " · programming only" : ""}
                   </span>
                 </span>

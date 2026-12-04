@@ -5,11 +5,13 @@ import { coachNames } from "@/lib/coaches";
 import { FOOD_COLUMNS, MEAL_COLUMNS, type Food, type Meal } from "@/lib/plans";
 import { ExportButton } from "@/components/export-button";
 import { createClient } from "@/lib/supabase/server";
+import { easternDate } from "@/lib/week";
 import { DietBuilder, type DietPlan } from "./diet-builder";
 import { ProgramBuilder, type Day, type Entry, type Program } from "./program-builder";
 import { DietSwitch } from "./diet-switch";
 import { ImportPanel } from "./import-panel";
 import { CreateButton } from "./version-bar";
+import type { ClientStats } from "./targets-panel";
 
 export const metadata: Metadata = { title: "Plan builder" };
 
@@ -31,12 +33,15 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
   // Row-level security: another coach's client comes back as nothing.
   const { data: row } = await supabase
     .from("clients")
-    .select("id, diet_enabled, profile:profiles!clients_id_fkey(full_name, email, coach_id)")
+    .select("id, diet_enabled, sex, birth_date, height_in, profile:profiles!clients_id_fkey(full_name, email, coach_id)")
     .eq("id", clientId)
-    .returns<{ id: string; diet_enabled: boolean; profile: { full_name: string | null; email: string; coach_id: string | null } | null }[]>()
+    .returns<
+      ({ id: string; diet_enabled: boolean; profile: { full_name: string | null; email: string; coach_id: string | null } | null } & ClientStats)[]
+    >()
     .maybeSingle();
   if (!row?.profile) notFound();
   const client = { id: row.id, diet_enabled: row.diet_enabled, ...row.profile };
+  const stats: ClientStats = { sex: row.sex, birth_date: row.birth_date, height_in: row.height_in != null ? Number(row.height_in) : null };
 
   const [{ data: diets }, { data: programs }, { data: foods }, coaches] = await Promise.all([
     supabase.from("diet_plans").select("*").eq("client_id", clientId).neq("status", "archived").order("created_at", { ascending: false }),
@@ -105,6 +110,8 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
           meals={meals ?? []}
           foods={foods ?? []}
           liveName={diet.edit.status === "draft" ? diet.live?.name ?? null : null}
+          stats={stats}
+          today={easternDate()}
         />
       ) : (
         <CreateButton kind="diet" clientId={client.id} />
