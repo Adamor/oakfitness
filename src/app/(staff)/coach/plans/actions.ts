@@ -43,7 +43,7 @@ export async function createDietPlan(clientId: string): Promise<Result> {
   const coach = await requireRole("coach", "admin");
   const supabase = await createClient();
   const [{ data: stats }, { data: latest }] = await Promise.all([
-    supabase.from("clients").select("sex, birth_date, height_in").eq("id", clientId).maybeSingle(),
+    supabase.from("clients").select("sex, birth_date, height_in, start_weight").eq("id", clientId).maybeSingle(),
     supabase
       .from("check_ins")
       .select("current_weight")
@@ -53,7 +53,8 @@ export async function createDietPlan(clientId: string): Promise<Result> {
       .limit(1)
       .maybeSingle(),
   ]);
-  const weight = latest?.current_weight != null ? Number(latest.current_weight) : null;
+  const raw = latest?.current_weight ?? stats?.start_weight ?? null;
+  const weight = raw != null ? Number(raw) : null;
   const targets = calculate({
     sex: (stats?.sex ?? null) as Sex | null,
     birthDate: stats?.birth_date ?? null,

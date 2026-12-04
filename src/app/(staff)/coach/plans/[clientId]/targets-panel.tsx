@@ -68,7 +68,7 @@ export function TargetsPanel({
   clientId: string;
   stats: ClientStats;
   weightLb: number | null;
-  checkInWeight: { weight: number; week: number } | null;
+  checkInWeight: { weight: number; from: string } | null;
   /** True when no meal has any protein, carbs or fat yet. */
   emptyMeals: boolean;
   bodyFat: number | null;
@@ -126,7 +126,7 @@ export function TargetsPanel({
             <Link href={`/coach/clients/${clientId}/intake`} className="font-semibold text-oak-olive hover:underline">
               {facts.length === 3 ? "Edit" : "Add on Intake"}
             </Link>
-            {fromCheckIn && ` · Using ${checkInWeight!.weight} lb from the week ${checkInWeight!.week} check-in; enter a body weight above to change it.`}
+            {fromCheckIn && ` · Using ${checkInWeight!.weight} lb from ${checkInWeight!.from}; enter a body weight above to change it.`}
           </p>
         </div>
         <button
@@ -147,7 +147,7 @@ export function TargetsPanel({
       )}
       {cantFill && !r && (
         <p className="rounded-lg bg-oak-amber-bg px-4 py-3 text-sm text-oak-amber">
-          No body weight yet: enter it in Body weight above (or wait for their first check-in) and the targets appear here.
+          No body weight yet: enter it in Body weight above, or add a starting weight on the client&apos;s Intake page, and the targets appear here.
         </p>
       )}
 

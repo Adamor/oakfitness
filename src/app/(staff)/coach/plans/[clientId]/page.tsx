@@ -33,10 +33,10 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
   // Row-level security: another coach's client comes back as nothing.
   const { data: row } = await supabase
     .from("clients")
-    .select("id, diet_enabled, sex, birth_date, height_in, profile:profiles!clients_id_fkey(full_name, email, coach_id)")
+    .select("id, diet_enabled, sex, birth_date, height_in, start_weight, profile:profiles!clients_id_fkey(full_name, email, coach_id)")
     .eq("id", clientId)
     .returns<
-      ({ id: string; diet_enabled: boolean; profile: { full_name: string | null; email: string; coach_id: string | null } | null } & ClientStats)[]
+      ({ id: string; diet_enabled: boolean; start_weight: number | null; profile: { full_name: string | null; email: string; coach_id: string | null } | null } & ClientStats)[]
     >()
     .maybeSingle();
   if (!row?.profile) notFound();
@@ -120,7 +120,13 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
           liveName={diet.edit.status === "draft" ? diet.live?.name ?? null : null}
           stats={stats}
           today={easternDate()}
-          checkInWeight={lastWeighIn ? { weight: Number(lastWeighIn.current_weight), week: lastWeighIn.week } : null}
+          checkInWeight={
+            lastWeighIn
+              ? { weight: Number(lastWeighIn.current_weight), from: `the week ${lastWeighIn.week} check-in` }
+              : row.start_weight != null
+                ? { weight: Number(row.start_weight), from: "the starting weight on the Intake page" }
+                : null
+          }
         />
       ) : (
         <CreateButton kind="diet" clientId={client.id} />

@@ -19,7 +19,7 @@ export default async function IntakePage({ params }: { params: Promise<{ id: str
   const [{ data: client }, { data: intakes }] = await Promise.all([
     supabase
       .from("clients")
-      .select("id, start_date, status, client_type, sex, birth_date, height_in, initial_goals, injuries, profile:profiles!clients_id_fkey(full_name, email)")
+      .select("id, start_date, status, client_type, sex, birth_date, height_in, start_weight, initial_goals, injuries, profile:profiles!clients_id_fkey(full_name, email)")
       .eq("id", id)
       .returns<(Omit<IntakeValues, "clientId" | "intake"> & { id: string; profile: { full_name: string | null; email: string } | null })[]>()
       .maybeSingle(),
@@ -46,6 +46,7 @@ export default async function IntakePage({ params }: { params: Promise<{ id: str
           sex: client.sex,
           birth_date: client.birth_date,
           height_in: client.height_in != null ? Number(client.height_in) : null,
+          start_weight: client.start_weight != null ? Number(client.start_weight) : null,
           initial_goals: client.initial_goals,
           injuries: client.injuries,
           intake: intakes?.[0] ?? null,

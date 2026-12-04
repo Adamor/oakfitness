@@ -13,7 +13,7 @@ export default async function CheckInPage() {
   const supabase = await createClient();
 
   const [{ data: client }, { data: coach }, { data: recent }] = await Promise.all([
-    supabase.from("clients").select("start_date, initial_goals").eq("id", profile.id).maybeSingle(),
+    supabase.from("clients").select("start_date, initial_goals, start_weight").eq("id", profile.id).maybeSingle(),
     profile.coach_id
       ? supabase.from("profiles").select("full_name").eq("id", profile.coach_id).maybeSingle()
       : Promise.resolve({ data: null }),
@@ -66,6 +66,7 @@ export default async function CheckInPage() {
           lockedPreviousWeight={
             current ? current.previous_weight : previous?.current_weight ?? null
           }
+          startWeight={client?.start_weight != null ? Number(client.start_weight) : null}
           lastSupplements={previous?.supplements ?? null}
           existing={current as ExistingCheckIn | null}
           existingPhotos={photos}

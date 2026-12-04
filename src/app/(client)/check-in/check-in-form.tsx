@@ -29,6 +29,8 @@ type Props = {
   coachName: string | null;
   initialGoals: string | null;
   lockedPreviousWeight: number | null;
+  /** Weight the coach recorded at intake: prefills the first check-in's "Last week's". */
+  startWeight: number | null;
   lastSupplements: string | null;
   existing: ExistingCheckIn | null;
   existingPhotos: PhotoView[];
@@ -51,12 +53,12 @@ const FIELD_IDS: Record<string, string> = {
   Deviations: "deviations",
 };
 
-function initialValues(e: ExistingCheckIn | null): CheckInInput {
+function initialValues(e: ExistingCheckIn | null, startWeight: number | null): CheckInInput {
   return {
     current_goals: e?.current_goals ?? "",
     goal_changes: e?.goal_changes ?? "",
     current_weight: e?.current_weight != null ? String(e.current_weight) : "",
-    previous_weight: e?.previous_weight != null ? String(e.previous_weight) : "",
+    previous_weight: e?.previous_weight != null ? String(e.previous_weight) : !e && startWeight != null ? String(startWeight) : "",
     strength_energy: e?.strength_energy ?? "",
     supplements: e?.supplements ?? "",
     has_deviations: e?.has_deviations ?? false,
@@ -101,6 +103,7 @@ function Form({
   coachName,
   initialGoals,
   lockedPreviousWeight,
+  startWeight,
   lastSupplements,
   existing,
   existingPhotos,
@@ -108,7 +111,7 @@ function Form({
   onCancel,
 }: Props & { onSent: (notice: string | null) => void; onCancel?: () => void }) {
   const router = useRouter();
-  const [values, setValues] = useState<CheckInInput>(() => initialValues(existing));
+  const [values, setValues] = useState<CheckInInput>(() => initialValues(existing, startWeight));
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [newPhotos, setNewPhotos] = useState<NewPhoto[]>([]);
   const [photoNote, setPhotoNote] = useState<string | null>(null);
@@ -310,7 +313,9 @@ function Form({
         <p className="text-sm text-oak-muted">
           {lockedPreviousWeight != null
             ? "Last week's weight is filled in from your previous check-in."
-            : "Your first check-in: enter last week's weight if you know it."}
+            : startWeight != null && !existing
+              ? "Your first check-in: last week's weight is the starting weight your coach recorded. Change it if it's off."
+              : "Your first check-in: enter last week's weight if you know it."}
         </p>
       </Card>
 

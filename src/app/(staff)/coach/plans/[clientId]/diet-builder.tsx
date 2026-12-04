@@ -52,7 +52,7 @@ export function DietBuilder({
   athlete: string;
   stats: ClientStats;
   /** The latest check-in weight, used when the plan has no body weight. */
-  checkInWeight: { weight: number; week: number } | null;
+  checkInWeight: { weight: number; from: string } | null;
   today: string;
   plan: DietPlan;
   meals: Meal[];
