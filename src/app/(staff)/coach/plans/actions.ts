@@ -42,7 +42,7 @@ const STARTER_MEALS = [
 export async function createDietPlan(clientId: string): Promise<Result> {
   const coach = await requireRole("coach", "admin");
   const supabase = await createClient();
-  const [{ data: stats }, { data: latest }] = await Promise.all([
+  const [{ data: stats }, { data: latest }, { data: scan }] = await Promise.all([
     supabase.from("clients").select("sex, birth_date, height_in, start_weight").eq("id", clientId).maybeSingle(),
     supabase
       .from("check_ins")
@@ -52,7 +52,17 @@ export async function createDietPlan(clientId: string): Promise<Result> {
       .order("week", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase
+      .from("intake_assessments")
+      .select("body_scan")
+      .eq("client_id", clientId)
+      .order("assessed_on", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
+  const scanFat = (scan?.body_scan as Record<string, number> | null)?.body_fat_pct;
+  const bodyFat = scanFat != null ? Number(scanFat) : null;
+  const scanBmr = (scan?.body_scan as Record<string, number> | null)?.bmr;
   const raw = latest?.current_weight ?? stats?.start_weight ?? null;
   const weight = raw != null ? Number(raw) : null;
   const targets = calculate({
@@ -60,7 +70,8 @@ export async function createDietPlan(clientId: string): Promise<Result> {
     birthDate: stats?.birth_date ?? null,
     heightIn: stats?.height_in != null ? Number(stats.height_in) : null,
     weightLb: weight,
-    bodyFat: null,
+    bodyFat,
+    measuredBmr: scanBmr != null ? Number(scanBmr) : null,
     goal: null,
     experience: null,
     activity: null,
@@ -73,7 +84,7 @@ export async function createDietPlan(clientId: string): Promise<Result> {
 
   const { data: plan, error } = await supabase
     .from("diet_plans")
-    .insert({ client_id: clientId, name: "Diet plan", status: "draft", created_by: coach.id, body_weight: weight })
+    .insert({ client_id: clientId, name: "Diet plan", status: "draft", created_by: coach.id, body_weight: weight, est_body_fat: bodyFat })
     .select("id")
     .single();
   if (error || !plan) return fail("createDietPlan", error?.message);

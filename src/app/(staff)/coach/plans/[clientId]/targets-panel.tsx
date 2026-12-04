@@ -28,6 +28,8 @@ export type CalcSettings = {
   calorie_target: number | null;
   protein_per_lb: number | null;
   fat_pct: number | null;
+  /** Null = the scale's number when there is a scan, else the formula. */
+  resting_source: "formula" | "scale" | null;
 };
 
 /** Facts about the client, from the Intake page. */
@@ -47,6 +49,7 @@ const TIPS = {
   protein: `Grams of protein per pound of body weight. Oak's range is ${PROTEIN_RANGE.min}–${PROTEIN_RANGE.max}: about 1.0 for lean clients, 0.9 in the middle, 0.8 for higher body fat. Leave empty for the suggestion.`,
   fat: `Added fat only (oils, butter, nuts, avocado), like the meals below. Fat already in protein foods isn't counted, so total fat ends up a bit higher. Usual range ${FAT_PCT_RANGE.min}–${FAT_PCT_RANGE.max}% of calories: lower for lean or very active clients, higher for higher body fat. Leave empty for the suggestion.`,
   days: `Med (training) days get the targets. Low (off) days get ${shiftPct}% fewer carbs, High days ${shiftPct}% more. Protein and added fat stay the same every day.`,
+  resting: "Smart scales estimate resting calories from their own body composition reading. It can differ from the formula by a few hundred calories; pick whichever matches how the client is actually trending.",
   fill: "Puts an even share of each day's targets (Low, Med and High) into every meal of that day, replacing what's there. Then adjust by hand, for example more carbs around training and less in the intra-workout shake.",
 };
 
@@ -56,7 +59,9 @@ export function TargetsPanel({
   weightLb: planWeight,
   checkInWeight,
   emptyMeals,
-  bodyFat,
+  bodyFat: planBodyFat,
+  scanBodyFat,
+  scanBmr,
   settings,
   onSave,
   day,
@@ -72,6 +77,9 @@ export function TargetsPanel({
   /** True when no meal has any protein, carbs or fat yet. */
   emptyMeals: boolean;
   bodyFat: number | null;
+  scanBodyFat: number | null;
+  /** Resting calories from the intake body scan. */
+  scanBmr: number | null;
   settings: CalcSettings;
   onSave: (patch: Partial<CalcSettings>) => void;
   day: DayType;
@@ -82,12 +90,16 @@ export function TargetsPanel({
 }) {
   const fromCheckIn = planWeight == null && checkInWeight != null;
   const weightLb = planWeight ?? checkInWeight?.weight ?? null;
+  const fatFromScan = planBodyFat == null && scanBodyFat != null;
+  const bodyFat = planBodyFat ?? scanBodyFat;
+  const useScale = scanBmr != null && settings.resting_source !== "formula";
   const r = calculate({
     sex: stats.sex,
     birthDate: stats.birth_date,
     heightIn: stats.height_in,
     weightLb,
     bodyFat,
+    measuredBmr: useScale ? scanBmr : null,
     goal: settings.goal,
     experience: settings.experience,
     activity: settings.activity_multiplier,
@@ -127,6 +139,7 @@ export function TargetsPanel({
               {facts.length === 3 ? "Edit" : "Add on Intake"}
             </Link>
             {fromCheckIn && ` · Using ${checkInWeight!.weight} lb from ${checkInWeight!.from}; enter a body weight above to change it.`}
+            {fatFromScan && ` · Using ${scanBodyFat}% body fat from the intake body scan; enter an estimate above to change it.`}
           </p>
         </div>
         <button
@@ -157,9 +170,24 @@ export function TargetsPanel({
           <ol className="mt-1 list-decimal space-y-0.5 pl-5">
             <li>
               Resting calories: <strong>{fmt(r.bmr.kcal)}</strong>{" "}
-              {r.bmr.rough
-                ? `(rough: 10 × ${weightLb} lb, because sex, age or height is missing)`
-                : `(Mifflin–St Jeor formula from sex, age, height and ${weightLb} lb)`}
+              {r.bmr.measured
+                ? "(measured by their smart scale, from the intake body scan)"
+                : r.bmr.rough
+                  ? `(rough: 10 × ${weightLb} lb, because sex, age or height is missing)`
+                  : `(Mifflin–St Jeor formula from sex, age, height and ${weightLb} lb)`}
+              {scanBmr != null && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    title={TIPS.resting}
+                    onClick={() => onSave({ resting_source: useScale ? "formula" : "scale" })}
+                    className="font-semibold text-oak-olive hover:underline"
+                  >
+                    {useScale ? `Use the formula instead (${fmt(r.formula.kcal)})` : `Use the scale's ${fmt(scanBmr)} instead`}
+                  </button>
+                </>
+              )}
             </li>
             <li>
               × {r.activity} for {activityLabel} = maintenance <strong>{fmt(r.maintenance)} kcal</strong>

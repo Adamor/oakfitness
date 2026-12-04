@@ -1,5 +1,5 @@
 import type ExcelJS from "exceljs";
-import { FIVE_REP_MAX_LIFTS, MOBILITY_TESTS } from "@/lib/intake";
+import { FIVE_REP_MAX_LIFTS, MOBILITY_TESTS, scanSummary } from "@/lib/intake";
 import { dayTotals, sortMeals, weekDate, type DayType, type Food, type Meal } from "@/lib/plans";
 import { finalizeXlsx, loadTemplate } from "./template";
 
@@ -25,6 +25,7 @@ export type ExportData = {
     mobility_summary: string | null;
     mobility_results: Record<string, string>;
     five_rep_maxes: Record<string, string>;
+    body_scan?: Record<string, number>;
   } | null;
   diet: {
     name: string;
@@ -148,7 +149,7 @@ function fillOverview(ws: ExcelJS.Worksheet, d: ExportData) {
   set("D18", dashes(i?.program_thoughts));
   set("D20", dashes(i?.summary));
   setDate("A23", i?.assessed_on ?? null);
-  set("D24", dashes(i?.body_composition_notes));
+  set("D24", dashes([i?.body_composition_notes, scanSummary(i?.body_scan)].filter(Boolean).join("\n") || null));
   set("D28", dashes(i?.mobility_summary));
   // Each result sits on the line under its label (D31 → D32, …).
   const mobility = [...MOBILITY_TESTS.passive, ...MOBILITY_TESTS.active];

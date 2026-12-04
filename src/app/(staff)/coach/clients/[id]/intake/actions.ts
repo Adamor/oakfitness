@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
-import { FIVE_REP_MAX_LIFTS, MOBILITY_TESTS } from "@/lib/intake";
+import { FIVE_REP_MAX_LIFTS, MOBILITY_TESTS, SCAN_METRICS, scanLabel } from "@/lib/intake";
 import { createClient } from "@/lib/supabase/server";
 
 export type IntakeState = { status: "idle" | "saved" | "error"; message?: string };
@@ -28,8 +28,19 @@ export async function saveIntake(_prev: IntakeState, f: FormData): Promise<Intak
   if (height != null && (height < 36 || height > 96)) {
     return { status: "error", message: "Height should be between 3 and 8 feet." };
   }
+  // Body scan numbers: strip units people copy along ("229.7lbs", "18.7%").
+  const bodyScan: Record<string, number> = {};
+  for (const m of SCAN_METRICS) {
+    const raw = text(f, `scan:${m.key}`)?.toLowerCase().replace(",", ".").replace(/\s*(lbs?|pounds?|%|kcal|yrs?|bpm)\.?$/, "");
+    if (!raw) continue;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0 || n > m.max) {
+      return { status: "error", message: `Body scan: ${scanLabel(m)} should be a number between 0 and ${m.max}.` };
+    }
+    bodyScan[m.key] = Math.round(n * 10) / 10;
+  }
   const weightText = text(f, "start_weight")?.toLowerCase().replace(",", ".").replace(/\s*(lbs?|pounds?)\.?$/, "") ?? null;
-  const startWeight = weightText ? Number(weightText) : null;
+  const startWeight = weightText ? Number(weightText) : (bodyScan.weight ?? null);
   if (startWeight != null && !(Number.isFinite(startWeight) && startWeight >= 40 && startWeight <= 700)) {
     return { status: "error", message: "Starting weight should be a number of pounds between 40 and 700." };
   }
@@ -69,6 +80,7 @@ export async function saveIntake(_prev: IntakeState, f: FormData): Promise<Intak
     mobility_summary: text(f, "mobility_summary"),
     mobility_results: pick([...MOBILITY_TESTS.passive, ...MOBILITY_TESTS.active], "mobility"),
     five_rep_maxes: pick(FIVE_REP_MAX_LIFTS, "max"),
+    body_scan: bodyScan,
   };
   const res = intakeId
     ? await supabase.from("intake_assessments").update(intake).eq("id", intakeId).eq("client_id", clientId)

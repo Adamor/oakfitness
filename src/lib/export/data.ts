@@ -68,6 +68,7 @@ export async function loadExportData(
           ...intake,
           mobility_results: (intake.mobility_results ?? {}) as Record<string, string>,
           five_rep_maxes: (intake.five_rep_maxes ?? {}) as Record<string, string>,
+          body_scan: (intake.body_scan ?? {}) as Record<string, number>,
         }
       : null,
     diet: diet
