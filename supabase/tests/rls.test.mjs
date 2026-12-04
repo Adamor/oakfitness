@@ -209,6 +209,8 @@ check("Arthur removes the assistant", !(await rejects("arthur", `update profiles
 check("After: Alyssa can't see Jordan's check-ins", (await count("alyssa", `select * from check_ins where client_id='${J}'`)) === 0);
 check("Coach or admin saves Jordan's sex, birth date and height", !(await rejects("ella", `update clients set sex='male', birth_date='1995-04-02', height_in=70 where id='${J}'`)));
 check("Height must be sensible", !!(await rejects("ella", `update clients set height_in=7 where id='${J}'`)));
+check("Coach saves Jordan's starting weight", !(await rejects("ella", `update clients set start_weight=92.5 where id='${J}'`)));
+check("Starting weight must be 40–700 lb", !!(await rejects("ella", `update clients set start_weight=20 where id='${J}'`)));
 
 console.log("\nAdmins");
 check("Arthur sees all 5 clients", (await count("arthur", "select * from clients")) === 5);

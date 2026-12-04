@@ -28,6 +28,11 @@ export async function saveIntake(_prev: IntakeState, f: FormData): Promise<Intak
   if (height != null && (height < 36 || height > 96)) {
     return { status: "error", message: "Height should be between 3 and 8 feet." };
   }
+  const weightText = text(f, "start_weight")?.toLowerCase().replace(",", ".").replace(/\s*(lbs?|pounds?)\.?$/, "") ?? null;
+  const startWeight = weightText ? Number(weightText) : null;
+  if (startWeight != null && !(Number.isFinite(startWeight) && startWeight >= 40 && startWeight <= 700)) {
+    return { status: "error", message: "Starting weight should be a number of pounds between 40 and 700." };
+  }
   // Row-level security: only this client's coach or an admin can write these.
   const client = await supabase
     .from("clients")
@@ -40,6 +45,7 @@ export async function saveIntake(_prev: IntakeState, f: FormData): Promise<Intak
       sex,
       birth_date: birthDate && DATE.test(birthDate) ? birthDate : null,
       height_in: height != null ? Math.round(height * 10) / 10 : null,
+      start_weight: startWeight != null ? Math.round(startWeight * 10) / 10 : null,
     })
     .eq("id", clientId)
     .select("id")

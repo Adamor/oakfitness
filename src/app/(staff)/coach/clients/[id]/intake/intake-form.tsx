@@ -12,6 +12,7 @@ export type IntakeValues = {
   sex: "male" | "female" | null;
   birth_date: string | null;
   height_in: number | null;
+  start_weight: number | null;
   initial_goals: string | null;
   injuries: string | null;
   intake: {
@@ -71,7 +72,16 @@ export function IntakeForm({ v, today }: { v: IntakeValues; today: string }) {
             ))}
           </div>
         </fieldset>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-4">
+          <Field label="Starting weight (lb)">
+            <input
+              name="start_weight"
+              inputMode="decimal"
+              placeholder="lb"
+              defaultValue={v.start_weight ?? ""}
+              className={input}
+            />
+          </Field>
           <Field label="Sex">
             <select name="sex" defaultValue={v.sex ?? ""} className={input}>
               <option value="">Not set</option>
@@ -108,7 +118,10 @@ export function IntakeForm({ v, today }: { v: IntakeValues; today: string }) {
             </div>
           </div>
         </div>
-        <p className="-mt-2 text-sm text-oak-muted">Used by the diet plan&apos;s targets calculator.</p>
+        <p className="-mt-2 text-sm text-oak-muted">
+          Used by the diet plan&apos;s targets calculator. The starting weight is used until their first check-in, and fills in
+          &ldquo;Last week&apos;s weight&rdquo; on that check-in.
+        </p>
         <Field label="Initial goals">
           <textarea name="initial_goals" rows={2} defaultValue={v.initial_goals ?? ""} className={input} />
         </Field>
