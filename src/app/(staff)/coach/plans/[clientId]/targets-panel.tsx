@@ -56,7 +56,8 @@ export function TargetsPanel({
   weightLb: planWeight,
   checkInWeight,
   emptyMeals,
-  bodyFat,
+  bodyFat: planBodyFat,
+  scanBodyFat,
   settings,
   onSave,
   day,
@@ -72,6 +73,7 @@ export function TargetsPanel({
   /** True when no meal has any protein, carbs or fat yet. */
   emptyMeals: boolean;
   bodyFat: number | null;
+  scanBodyFat: number | null;
   settings: CalcSettings;
   onSave: (patch: Partial<CalcSettings>) => void;
   day: DayType;
@@ -82,6 +84,8 @@ export function TargetsPanel({
 }) {
   const fromCheckIn = planWeight == null && checkInWeight != null;
   const weightLb = planWeight ?? checkInWeight?.weight ?? null;
+  const fatFromScan = planBodyFat == null && scanBodyFat != null;
+  const bodyFat = planBodyFat ?? scanBodyFat;
   const r = calculate({
     sex: stats.sex,
     birthDate: stats.birth_date,
@@ -127,6 +131,7 @@ export function TargetsPanel({
               {facts.length === 3 ? "Edit" : "Add on Intake"}
             </Link>
             {fromCheckIn && ` · Using ${checkInWeight!.weight} lb from ${checkInWeight!.from}; enter a body weight above to change it.`}
+            {fatFromScan && ` · Using ${scanBodyFat}% body fat from the intake body scan; enter an estimate above to change it.`}
           </p>
         </div>
         <button

@@ -43,7 +43,7 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
   const client = { id: row.id, diet_enabled: row.diet_enabled, ...row.profile };
   const stats: ClientStats = { sex: row.sex, birth_date: row.birth_date, height_in: row.height_in != null ? Number(row.height_in) : null };
 
-  const [{ data: diets }, { data: programs }, { data: foods }, coaches, { data: lastWeighIn }] = await Promise.all([
+  const [{ data: diets }, { data: programs }, { data: foods }, coaches, { data: lastWeighIn }, { data: scan }] = await Promise.all([
     supabase.from("diet_plans").select("*").eq("client_id", clientId).neq("status", "archived").order("created_at", { ascending: false }),
     supabase.from("programs").select("*").eq("client_id", clientId).neq("status", "archived").order("created_at", { ascending: false }),
     supabase.from("foods").select(FOOD_COLUMNS).not("macro", "is", null).order("position").returns<Food[]>(),
@@ -56,7 +56,15 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
       .order("week", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase
+      .from("intake_assessments")
+      .select("body_scan")
+      .eq("client_id", clientId)
+      .order("assessed_on", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
+  const scanFat = (scan?.body_scan as Record<string, number> | null)?.body_fat_pct;
 
   const diet = working<DietPlan>(diets);
   const program = working<Program>(programs);
@@ -120,6 +128,7 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
           liveName={diet.edit.status === "draft" ? diet.live?.name ?? null : null}
           stats={stats}
           today={easternDate()}
+          scanBodyFat={scanFat != null ? Number(scanFat) : null}
           checkInWeight={
             lastWeighIn
               ? { weight: Number(lastWeighIn.current_weight), from: `the week ${lastWeighIn.week} check-in` }

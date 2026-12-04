@@ -47,12 +47,15 @@ export function DietBuilder({
   stats,
   today,
   checkInWeight,
+  scanBodyFat,
 }: {
   clientId: string;
   athlete: string;
   stats: ClientStats;
   /** The latest check-in weight, used when the plan has no body weight. */
   checkInWeight: { weight: number; from: string } | null;
+  /** Body fat % from the intake body scan, used when the plan has no estimate. */
+  scanBodyFat: number | null;
   today: string;
   plan: DietPlan;
   meals: Meal[];
@@ -153,6 +156,7 @@ export function DietBuilder({
           checkInWeight={checkInWeight}
           emptyMeals={meals.every((m) => !Number(m.protein) && !Number(m.carbs) && !Number(m.added_fat))}
           bodyFat={plan.est_body_fat != null ? Number(plan.est_body_fat) : null}
+          scanBodyFat={scanBodyFat}
           settings={plan}
           onSave={(patch) => savePlan(patch)}
           day={day}

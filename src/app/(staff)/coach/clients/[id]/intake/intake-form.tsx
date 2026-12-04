@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { FIVE_REP_MAX_LIFTS, MOBILITY_TESTS } from "@/lib/intake";
+import { FIVE_REP_MAX_LIFTS, MOBILITY_TESTS, BODY_SCAN, scanLabel } from "@/lib/intake";
 import { saveIntake, type IntakeState } from "./actions";
 
 export type IntakeValues = {
@@ -26,6 +26,7 @@ export type IntakeValues = {
     mobility_summary: string | null;
     mobility_results: Record<string, string>;
     five_rep_maxes: Record<string, string>;
+    body_scan: Record<string, number>;
   } | null;
 };
 
@@ -170,6 +171,39 @@ export function IntakeForm({ v, today }: { v: IntakeValues; today: string }) {
           ))}
         </div>
       </Section>
+
+      <details
+        open={Object.keys(i?.body_scan ?? {}).length > 0}
+        className="group rounded-2xl border border-oak-line bg-white p-5 [&_summary::-webkit-details-marker]:hidden"
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+          <span>
+            <span className="text-xl font-bold">Optional body scan</span>
+            <span className="mt-1 block text-sm text-oak-muted">
+              If they have a smart scale (like Hume), copy the numbers from its app. Leave anything they don&apos;t have empty.
+            </span>
+          </span>
+          <span className="text-sm font-semibold text-oak-olive group-open:hidden">Add results</span>
+          <span className="hidden text-sm font-semibold text-oak-olive group-open:inline">Hide</span>
+        </summary>
+        <div className="mt-4 space-y-5">
+          {BODY_SCAN.map((g) => (
+            <fieldset key={g.group} className="space-y-3">
+              <legend className="font-semibold text-oak-olive">{g.group}</legend>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {g.metrics.map((m) => (
+                  <Field key={m.key} label={scanLabel(m)}>
+                    <input name={`scan:${m.key}`} inputMode="decimal" defaultValue={i?.body_scan?.[m.key] ?? ""} className={input} />
+                  </Field>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          <p className="text-sm text-oak-muted">
+            Body fat is used by the diet calculator when the diet plan has no estimate. The weight becomes the starting weight if that&apos;s empty.
+          </p>
+        </div>
+      </details>
 
       <Section title="Optional 5-rep max assessment" hint="A plain number (225) shows as 225 x 5 in the export.">
         <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">

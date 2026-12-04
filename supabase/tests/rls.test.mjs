@@ -211,6 +211,8 @@ check("Coach or admin saves Jordan's sex, birth date and height", !(await reject
 check("Height must be sensible", !!(await rejects("ella", `update clients set height_in=7 where id='${J}'`)));
 check("Coach saves Jordan's starting weight", !(await rejects("ella", `update clients set start_weight=92.5 where id='${J}'`)));
 check("Starting weight must be 40–700 lb", !!(await rejects("ella", `update clients set start_weight=20 where id='${J}'`)));
+check("Coach saves a body scan on Jordan's intake", !(await rejects("ella", `update intake_assessments set body_scan='{"weight":229.7,"body_fat_pct":18.7}' where client_id='${J}'`)));
+check("A body scan must be an object", !!(await rejects("ella", `update intake_assessments set body_scan='[1]' where client_id='${J}'`)));
 
 console.log("\nAdmins");
 check("Arthur sees all 5 clients", (await count("arthur", "select * from clients")) === 5);
