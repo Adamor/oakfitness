@@ -199,3 +199,20 @@ export function calculate(i: CalcInputs) {
     warnings,
   };
 }
+
+/**
+ * Macros for each meal: each day type's targets split evenly across that
+ * day's meals (in the order given). Meals of a day type with no target are left out.
+ */
+export function spreadOverMeals<M extends { day_type: "low" | "med" | "high" }>(
+  meals: M[],
+  targets: Partial<Record<"low" | "med" | "high", Macros>>,
+): { meal: M; protein: number; carbs: number; added_fat: number }[] {
+  return (Object.entries(targets) as ["low" | "med" | "high", Macros][]).flatMap(([day, t]) => {
+    const list = meals.filter((m) => m.day_type === day);
+    const protein = splitEvenly(t.protein, list.length);
+    const carbs = splitEvenly(t.carbs, list.length);
+    const fat = splitEvenly(t.fat, list.length);
+    return list.map((meal, i) => ({ meal, protein: protein[i], carbs: carbs[i], added_fat: fat[i] }));
+  });
+}
