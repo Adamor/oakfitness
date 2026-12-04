@@ -1,11 +1,13 @@
 "use server";
 
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { firstName, requireRole, type Profile } from "@/lib/auth";
+import { escapeHtml, sendEmail } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 import { easternDate } from "@/lib/week";
 
-type Result = { ok: true } | { ok: false; error: string };
+type Result = { ok: true; message?: string } | { ok: false; error: string };
 
 // Every action runs as the signed-in coach: the database only lets the
 // client's own coach (or an admin) create or change their plans.
@@ -81,7 +83,54 @@ export async function sendToClient(kind: "diet" | "program", id: string, clientI
     .from(table)
     .update({ status: "live", live_from: row?.live_from ?? easternDate(), created_by: coach.id })
     .eq("id", id);
-  return error ? fail("sendToClient", error.message) : done(clientId);
+  if (error) return fail("sendToClient", error.message);
+  done(clientId);
+  return { ok: true, message: `Sent. ${await emailClient(kind, clientId, coach)}` };
+}
+
+/** Emails the client that their live plan changed (after editing a live plan in place). */
+export async function notifyClient(kind: "diet" | "program", clientId: string): Promise<Result> {
+  const coach = await requireRole("coach", "admin");
+  // Only the client's coach (or an admin) can read their live plan; that's the check.
+  const supabase = await createClient();
+  const { data: live } = await supabase
+    .from(kind === "diet" ? "diet_plans" : "programs")
+    .select("id")
+    .eq("client_id", clientId)
+    .eq("status", "live")
+    .maybeSingle();
+  if (!live) return { ok: false, error: "This client has no live plan you can send." };
+  return { ok: true, message: await emailClient(kind, clientId, coach) };
+}
+
+async function emailClient(
+  kind: "diet" | "program",
+  clientId: string,
+  coach: Pick<Profile, "full_name" | "email">,
+): Promise<string> {
+  const supabase = await createClient();
+  const { data: client } = await supabase.from("profiles").select("email, full_name").eq("id", clientId).maybeSingle();
+  if (!client) return "Couldn't find the client's email, so no email went out.";
+
+  const h = await headers();
+  const link = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}/plan?tab=${kind}`;
+  const what = kind === "diet" ? "diet plan" : "training program";
+  const coachName = firstName(coach);
+  const clientName = firstName(client);
+
+  const res = await sendEmail({
+    to: client.email,
+    replyTo: coach.email,
+    subject: `Coach ${coachName} updated your ${what}`,
+    text: `Hi ${clientName},\n\nCoach ${coachName} updated your ${what}. Take a look before your next session: ${link}\n\n— Oak Fitness`,
+    html: `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:520px;color:#1c1c1c">
+<p style="font-size:16px">Hi ${escapeHtml(clientName)},</p>
+<p style="font-size:16px;line-height:1.5">Coach ${escapeHtml(coachName)} updated your ${what}. Take a look before your next session.</p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#555a2e;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:12px">See your ${what}</a></p>
+<p style="font-size:13px;color:#5f6058">Oak Fitness</p>
+</div>`,
+  });
+  return res.sent ? `${clientName} gets an email now.` : `The email didn't go out. ${res.reason}`;
 }
 
 /** Throws away a draft (never a live or archived version). */
