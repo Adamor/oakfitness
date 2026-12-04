@@ -65,6 +65,7 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
       .maybeSingle(),
   ]);
   const scanFat = (scan?.body_scan as Record<string, number> | null)?.body_fat_pct;
+  const scanBmr = (scan?.body_scan as Record<string, number> | null)?.bmr;
 
   const diet = working<DietPlan>(diets);
   const program = working<Program>(programs);
@@ -129,6 +130,7 @@ export default async function PlanBuilderPage({ params }: { params: Promise<{ cl
           stats={stats}
           today={easternDate()}
           scanBodyFat={scanFat != null ? Number(scanFat) : null}
+          scanBmr={scanBmr != null ? Number(scanBmr) : null}
           checkInWeight={
             lastWeighIn
               ? { weight: Number(lastWeighIn.current_weight), from: `the week ${lastWeighIn.week} check-in` }

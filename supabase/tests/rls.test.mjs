@@ -204,7 +204,12 @@ check("A calorie number in the percent's range is refused", !!(await rejects("el
 const settingsCopy = (await as("alyssa", `select copy_diet_plan(id) id from diet_plans where client_id='${J}' and status='live'`)).rows[0].id;
 const s = (await db.query(`select goal, protein_per_lb::float p, calorie_target from diet_plans where id=$1`, [settingsCopy])).rows[0];
 check("A new diet version keeps the calculator settings", s.goal === "both" && s.p === 0.9 && s.calorie_target === 1800, JSON.stringify(s));
-await db.query(`delete from diet_plans where id=$1`, [settingsCopy]);
+check("Resting calories source must be formula or scale", !!(await rejects("ella", `update diet_plans set resting_source='guess' where id='${settingsCopy}'`)));
+await db.exec(`update diet_plans set resting_source='formula' where id='${settingsCopy}'`);
+const copy2 = (await as("alyssa", `select copy_diet_plan('${settingsCopy}') id`)).rows[0].id;
+const restingCopy = (await db.query(`select resting_source from diet_plans where id=$1`, [copy2])).rows[0];
+check("A new diet version keeps the resting calories source", restingCopy?.resting_source === "formula", JSON.stringify(restingCopy));
+await db.query(`delete from diet_plans where id = any($1)`, [[settingsCopy, copy2]]);
 check("Arthur removes the assistant", !(await rejects("arthur", `update profiles set assistant_coach_id=null where id='${J}'`)));
 check("After: Alyssa can't see Jordan's check-ins", (await count("alyssa", `select * from check_ins where client_id='${J}'`)) === 0);
 check("Coach or admin saves Jordan's sex, birth date and height", !(await rejects("ella", `update clients set sex='male', birth_date='1995-04-02', height_in=70 where id='${J}'`)));

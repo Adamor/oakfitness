@@ -62,6 +62,7 @@ export async function createDietPlan(clientId: string): Promise<Result> {
   ]);
   const scanFat = (scan?.body_scan as Record<string, number> | null)?.body_fat_pct;
   const bodyFat = scanFat != null ? Number(scanFat) : null;
+  const scanBmr = (scan?.body_scan as Record<string, number> | null)?.bmr;
   const raw = latest?.current_weight ?? stats?.start_weight ?? null;
   const weight = raw != null ? Number(raw) : null;
   const targets = calculate({
@@ -70,6 +71,7 @@ export async function createDietPlan(clientId: string): Promise<Result> {
     heightIn: stats?.height_in != null ? Number(stats.height_in) : null,
     weightLb: weight,
     bodyFat,
+    measuredBmr: scanBmr != null ? Number(scanBmr) : null,
     goal: null,
     experience: null,
     activity: null,

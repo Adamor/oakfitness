@@ -3,8 +3,9 @@
  *
  * Method (from The Ultimate Guide to Body Recomposition, ch. 5 and 8, with
  * Oak's protein range):
- *   1. Resting calories (BMR): Mifflin–St Jeor from sex, weight, height, age;
- *      or roughly 10 × body weight (lb) when those aren't known.
+ *   1. Resting calories (BMR): measured by a smart scale when the coach uses
+ *      that; else Mifflin–St Jeor from sex, weight, height, age; or roughly
+ *      10 × body weight (lb) when those aren't known.
  *   2. Maintenance = BMR × activity multiplier.
  *   3. Target = maintenance ± a percentage set by goal and training experience.
  *   4. Protein: 0.8–1.0 g per lb of body weight (leaner → higher).
@@ -69,7 +70,11 @@ export function bodyFatLevel(sex: Sex | null, bodyFat: number | null): BodyFatLe
 }
 
 /** Resting calories. `rough` when sex, height or age is missing. */
-export function restingCalories(p: { sex: Sex | null; weightLb: number; heightIn: number | null; age: number | null }) {
+export function restingCalories(p: { sex: Sex | null; weightLb: number; heightIn: number | null; age: number | null }): {
+  kcal: number;
+  rough: boolean;
+  measured?: boolean;
+} {
   if (!p.sex || p.heightIn == null || p.age == null) return { kcal: Math.round(p.weightLb * 10), rough: true };
   const kg = p.weightLb * 0.45359237;
   const cm = p.heightIn * 2.54;
@@ -142,6 +147,8 @@ export type CalcInputs = {
   heightIn: number | null;
   weightLb: number | null;
   bodyFat: number | null;
+  /** Resting calories measured by a smart scale; used instead of the formula when given. */
+  measuredBmr?: number | null;
   goal: Goal | null;
   experience: Experience | null;
   activity: number | null;
@@ -158,7 +165,8 @@ export function calculate(i: CalcInputs) {
   if (!i.weightLb) return null;
   const age = ageOn(i.birthDate, i.today);
   const level = bodyFatLevel(i.sex, i.bodyFat);
-  const bmr = restingCalories({ sex: i.sex, weightLb: i.weightLb, heightIn: i.heightIn, age });
+  const formula = restingCalories({ sex: i.sex, weightLb: i.weightLb, heightIn: i.heightIn, age });
+  const bmr = i.measuredBmr ? { kcal: Math.round(i.measuredBmr), rough: false, measured: true } : formula;
   const activity = i.activity ?? ACTIVITY[1].value;
   const maintenance = Math.round(bmr.kcal * activity);
   const suggested = {
@@ -188,6 +196,7 @@ export function calculate(i: CalcInputs) {
     age,
     level,
     bmr,
+    formula,
     activity,
     maintenance,
     calories,
