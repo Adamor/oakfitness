@@ -23,9 +23,15 @@ export type SaveResult =
 
 const clean = (s: string) => s.trim() || null;
 
+// Wide enough for teens and smaller adults; only catches typos.
+const MIN_WEIGHT = 40;
+const MAX_WEIGHT = 700;
+
+/** Pounds from what the client typed ("95", "95.5", "95 lbs"), or null if it isn't a sensible weight. */
 function parseWeight(s: string) {
-  const n = Number(s.replace(",", ".").trim());
-  return s.trim() && Number.isFinite(n) && n >= 50 && n <= 700 ? Math.round(n * 10) / 10 : null;
+  const t = s.trim().toLowerCase().replace(",", ".").replace(/\s*(lbs?|pounds?)\.?$/, "");
+  const n = Number(t);
+  return t && Number.isFinite(n) && n >= MIN_WEIGHT && n <= MAX_WEIGHT ? Math.round(n * 10) / 10 : null;
 }
 
 /** Sends (or, until the coach reviews it, updates) this week's check-in. */
@@ -57,14 +63,22 @@ export async function saveCheckIn(input: CheckInInput): Promise<SaveResult> {
     previous?.current_weight != null ? Number(previous.current_weight) : parseWeight(input.previous_weight);
 
   const missing: string[] = [];
+  const badWeight: string[] = [];
   if (!clean(input.current_goals)) missing.push("Current goals");
-  if (currentWeight == null) missing.push("Current weight");
-  if (previousWeight == null) missing.push("Last week's weight");
+  if (currentWeight == null) (input.current_weight.trim() ? badWeight : missing).push("Current weight");
+  if (previousWeight == null) (input.previous_weight.trim() ? badWeight : missing).push("Last week's weight");
   if (!clean(input.strength_energy)) missing.push("Strength and energy");
   if (!clean(input.supplements)) missing.push("Current supplements");
   if (input.has_deviations && !clean(input.deviations)) missing.push("Deviations");
   if (missing.length) {
-    return { ok: false, error: `Fill in: ${missing.join(", ")}.`, missing };
+    return { ok: false, error: `Fill in: ${missing.join(", ")}.`, missing: [...missing, ...badWeight] };
+  }
+  if (badWeight.length) {
+    return {
+      ok: false,
+      error: `Enter ${badWeight.join(" and ").toLowerCase()} in pounds, as a number between ${MIN_WEIGHT} and ${MAX_WEIGHT}.`,
+      missing: badWeight,
+    };
   }
 
   const fields = {
