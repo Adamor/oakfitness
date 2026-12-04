@@ -44,6 +44,13 @@ export const ACTIVITY: { value: number; label: string; hint: string }[] = [
 ];
 
 export const PROTEIN_RANGE = { min: 0.8, max: 1.0 } as const;
+/** What the database accepts for each setting (beyond these the save is refused). */
+export const LIMITS = {
+  adjustPct: { min: -40, max: 40 },
+  calorieTarget: { min: 800, max: 8000 },
+  proteinPerLb: { min: 0.5, max: 1.5 },
+  fatPct: { min: 10, max: 50 },
+} as const;
 export const FAT_PCT_RANGE = { min: 20, max: 35 } as const;
 /** Low days: carbs × 0.8. High days: carbs × 1.2. */
 export const CARB_SHIFT = 0.2;
@@ -139,6 +146,8 @@ export type CalcInputs = {
   experience: Experience | null;
   activity: number | null;
   adjustPct: number | null;
+  /** Training-day calories set directly; wins over adjustPct. */
+  calorieTarget: number | null;
   proteinPerLb: number | null;
   fatPct: number | null;
   today: string;
@@ -157,10 +166,10 @@ export function calculate(i: CalcInputs) {
     proteinPerLb: suggestedProteinPerLb(level),
     fatPct: suggestedFatPct(level),
   };
-  const adjustPct = i.adjustPct ?? suggested.adjustPct;
+  const calories = i.calorieTarget ?? Math.round(maintenance * (1 + (i.adjustPct ?? suggested.adjustPct) / 100));
+  const adjustPct = i.calorieTarget != null ? Math.round((i.calorieTarget / maintenance - 1) * 100) : (i.adjustPct ?? suggested.adjustPct);
   const proteinPerLb = i.proteinPerLb ?? suggested.proteinPerLb;
   const fatPct = i.fatPct ?? suggested.fatPct;
-  const calories = Math.round(maintenance * (1 + adjustPct / 100));
   const base = macrosFor({ calories, weightLb: i.weightLb, proteinPerLb, fatPct });
 
   const warnings: string[] = [];
