@@ -14,14 +14,19 @@ export default async function TeamPage() {
   const supabase = await createClient();
   // Admins see every profile (row-level security).
   const [{ data: profiles }, { data: clients }, { missing }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, email, role, coach_id"),
+    supabase.from("profiles").select("id, full_name, email, role, coach_id, assistant_coach_id"),
     supabase.from("clients").select("id, status, client_type"),
     clientsMissingCheckIn(supabase),
   ]);
   const status = new Map((clients ?? []).map((c) => [c.id as string, c.status as Person["status"]]));
   const inGym = new Set((clients ?? []).filter((c) => c.client_type === "in_gym").map((c) => c.id as string));
   const counts = new Map<string, number>();
-  for (const p of profiles ?? []) if (p.role === "client" && p.coach_id) counts.set(p.coach_id, (counts.get(p.coach_id) ?? 0) + 1);
+  const assisting = new Map<string, number>();
+  for (const p of profiles ?? []) {
+    if (p.role !== "client") continue;
+    if (p.coach_id) counts.set(p.coach_id, (counts.get(p.coach_id) ?? 0) + 1);
+    if (p.assistant_coach_id) assisting.set(p.assistant_coach_id, (assisting.get(p.assistant_coach_id) ?? 0) + 1);
+  }
   const people: Person[] = (profiles ?? [])
     .map((p) => ({
       id: p.id,
@@ -29,9 +34,11 @@ export default async function TeamPage() {
       email: p.email,
       role: p.role,
       coach_id: p.coach_id,
+      assistant_coach_id: p.assistant_coach_id,
       status: status.get(p.id) ?? null,
       inGym: inGym.has(p.id),
       clientCount: counts.get(p.id) ?? 0,
+      assistingCount: assisting.get(p.id) ?? 0,
     }))
     .sort((a, b) => ORDER[a.role as keyof typeof ORDER] - ORDER[b.role as keyof typeof ORDER] || a.name.localeCompare(b.name));
   const coaches = people.filter((p) => p.role !== "client");
@@ -48,7 +55,7 @@ export default async function TeamPage() {
             <tr className="border-b border-oak-line">
               <th className="px-5 py-3">Person</th>
               <th className="px-3">Role</th>
-              <th className="px-3">Coach</th>
+              <th className="px-3">Coach · assistant</th>
               <th className="px-3">Status</th>
               <th className="px-3" />
             </tr>

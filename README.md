@@ -44,8 +44,10 @@ Who can see what, enforced in the database:
 | | Reads | Writes |
 | --- | --- | --- |
 | Client | Own profile, check-ins, photos, intake, and **live** diet plan and program; the food library | Sends and edits own check-ins until reviewed; adds own photos; logs performance and date done on own live program |
-| Coach | Their assigned clients' records, every plan version | Replies to and reviews check-ins, builds plans and programs, intake; adds foods |
+| Coach | Records of clients they coach or assist, every plan version; other staff's names | Replies to and reviews check-ins, builds plans and programs, intake; adds foods |
 | Admin | Everything | Everything, including reassigning coaches and deleting check-ins |
+
+A client has a main coach and, optionally, an **assistant coach** (Team screen, admins only) for clients who work with two people at the gym. The assistant has the same access as the main coach.
 
 Saving a plan as live archives the client's previous live plan (kept, not deleted). Photos live at `progress-photos/<client id>/<check-in id>/<file>`.
 
@@ -62,6 +64,7 @@ Saving a plan as live archives the client's previous live plan (kept, not delete
 - **Portions** (`src/lib/plans.ts`): a meal's target × 100 ÷ the food's grams per 100 g (or ÷ grams per tbsp). With a sugary food (high days) carbs split half and half. Same math as the Meal Examples tab.
 - `/coach/plans/<client>` (coach/admin): the Plan builder. Edits save as you leave each field. Editing a live plan changes the client's app right away; **Start new version / Start new block** copies it to a draft, and **Save + send to client** makes the draft live and archives the old one.
 - `/plan` (client): diet by day type with portions and totals; program by day and week, logging performance on each exercise.
+- **Targets calculator** (`src/lib/diet-calculator.ts`, top of the diet plan): resting calories by Mifflin–St Jeor (sex, date of birth and height from Intake; roughly 10 × weight without them) × activity = maintenance; ± a percentage by goal and experience; protein 0.8–1.0 g per lb of body weight; added fat 20–35% of calories (added fat only, like the meals; fat in protein foods isn't counted); carbs fill the rest. A numbered summary at the top shows the working with the client's numbers, and each setting has an ⓘ tooltip. Low days get 20% fewer carbs, High days 20% more. **Fill meals from targets** splits a day evenly across its meals. Under-18s get no suggested deficit. Settings are saved per diet version.
 - **Diet coaching switch** (top of the Plan builder, per client, on by default): off means programming only. The client's app hides the Diet tab and the Food list; the diet plan is kept for if it's turned back on.
 
 ## Step 6: Excel export

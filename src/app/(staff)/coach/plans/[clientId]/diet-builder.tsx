@@ -13,10 +13,12 @@ import {
   type Meal,
   type Section,
 } from "@/lib/plans";
+import { splitEvenly, type Macros } from "@/lib/diet-calculator";
+import { TargetsPanel, type CalcSettings, type ClientStats } from "./targets-panel";
 import { SaveStatus, useSaver } from "./use-saver";
 import { VersionBar } from "./version-bar";
 
-export type DietPlan = {
+export type DietPlan = CalcSettings & {
   id: string;
   name: string;
   status: "draft" | "live";
@@ -42,9 +44,13 @@ export function DietBuilder({
   meals: initialMeals,
   foods,
   liveName,
+  stats,
+  today,
 }: {
   clientId: string;
   athlete: string;
+  stats: ClientStats;
+  today: string;
   plan: DietPlan;
   meals: Meal[];
   foods: Food[];
@@ -90,6 +96,14 @@ export function DietBuilder({
 
   const lbm = leanBodyMass(plan.body_weight, plan.est_body_fat);
 
+  /** Puts an even split of the day's targets into each of the day's meals. */
+  function fillDay(target: Macros) {
+    const protein = splitEvenly(target.protein, dayMeals.length);
+    const carbs = splitEvenly(target.carbs, dayMeals.length);
+    const fat = splitEvenly(target.fat, dayMeals.length);
+    dayMeals.forEach((m, i) => saveMeal(m.id, { protein: protein[i], carbs: carbs[i], added_fat: fat[i] }));
+  }
+
   return (
     <section className="rounded-2xl border border-oak-line bg-white">
       <div className="space-y-4 p-5">
@@ -130,6 +144,20 @@ export function DietBuilder({
             <p className="mt-1 text-lg font-semibold">{lbm != null ? `${lbm} lb` : "—"}</p>
           </div>
         </div>
+
+        <TargetsPanel
+          clientId={clientId}
+          stats={stats}
+          weightLb={plan.body_weight != null ? Number(plan.body_weight) : null}
+          bodyFat={plan.est_body_fat != null ? Number(plan.est_body_fat) : null}
+          settings={plan}
+          onSave={(patch) => savePlan(patch)}
+          day={day}
+          dayTotals={totals}
+          mealCount={dayMeals.length}
+          onFill={fillDay}
+          today={today}
+        />
 
         <div className="flex gap-2">
           {DAY_TYPES.map((d) => (

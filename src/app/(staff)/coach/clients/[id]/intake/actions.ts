@@ -20,6 +20,14 @@ export async function saveIntake(_prev: IntakeState, f: FormData): Promise<Intak
   const startDate = text(f, "start_date");
   const status = f.get("status") === "paused" ? "paused" : "active";
   const clientType = f.get("client_type") === "in_gym" ? "in_gym" : "online";
+  const sex = f.get("sex") === "male" ? "male" : f.get("sex") === "female" ? "female" : null;
+  const birthDate = text(f, "birth_date");
+  const ft = Number(text(f, "height_ft") ?? "");
+  const inches = Number((text(f, "height_inches") ?? "0").replace(",", "."));
+  const height = text(f, "height_ft") && Number.isFinite(ft) && Number.isFinite(inches) ? ft * 12 + inches : null;
+  if (height != null && (height < 36 || height > 96)) {
+    return { status: "error", message: "Height should be between 3 and 8 feet." };
+  }
   // Row-level security: only this client's coach or an admin can write these.
   const client = await supabase
     .from("clients")
@@ -29,6 +37,9 @@ export async function saveIntake(_prev: IntakeState, f: FormData): Promise<Intak
       injuries: text(f, "injuries"),
       status,
       client_type: clientType,
+      sex,
+      birth_date: birthDate && DATE.test(birthDate) ? birthDate : null,
+      height_in: height != null ? Math.round(height * 10) / 10 : null,
     })
     .eq("id", clientId)
     .select("id")

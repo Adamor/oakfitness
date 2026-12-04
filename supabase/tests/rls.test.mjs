@@ -181,6 +181,33 @@ check("Block 1 archived, Block 2 live", statuses === "live,archived", statuses);
 check("Jordan sees only Block 2, not the archived one", (await count("jordan", "select * from diet_plans where name='Block 2'")) === 1 && (await count("jordan", "select * from diet_plans")) === 1);
 check("Jordan can't see archived meals", (await count("jordan", "select * from diet_meals")) === 0);
 
+console.log("\nAssistant coaches");
+check("Ella can't give Jordan an assistant coach", !!(await rejects("ella", `update profiles set assistant_coach_id='${ids.alyssa}' where id='${J}'`)));
+check("Jordan can't pick his own assistant coach", !!(await rejects("jordan", `update profiles set assistant_coach_id='${ids.alyssa}' where id='${J}'`)));
+check("Before: Alyssa can't see Jordan's check-ins", (await count("alyssa", `select * from check_ins where client_id='${J}'`)) === 0);
+check("Arthur makes Alyssa Jordan's assistant coach", !(await rejects("arthur", `update profiles set assistant_coach_id='${ids.alyssa}' where id='${J}'`)));
+check("Main coach can't also be the assistant", !!(await rejects("arthur", `update profiles set assistant_coach_id='${ids.ella}' where id='${J}'`)));
+check("A coach can't have an assistant coach", !!(await rejects("arthur", `update profiles set assistant_coach_id='${ids.alyssa}' where id='${ids.ella}'`)));
+check("Alyssa now sees Jordan's check-ins, photo and plan",
+  (await count("alyssa", `select * from check_ins where client_id='${J}'`)) > 0
+  && (await count("alyssa", `select * from storage.objects where name like '${J}%'`)) > 0
+  && (await count("alyssa", `select * from diet_plans where client_id='${J}'`)) > 0);
+check("Alyssa replies to Jordan's check-in", !(await rejects("alyssa", `update check_ins set coach_reply='From Alyssa' where id='${jordanCheckIn12}'`)));
+check("Alyssa edits Jordan's diet plan", !(await rejects("alyssa", `update diet_plans set goal='both', protein_per_lb=0.9 where client_id='${J}' and status='live'`)));
+check("Ella still has Jordan too", (await count("ella", `select * from check_ins where client_id='${J}'`)) > 0);
+check("Alyssa still can't see Marcus (Ella's other client)", (await count("alyssa", `select * from check_ins where client_id='${ids.marcus}'`)) === 0);
+check("Jordan sees himself, Ella and Alyssa in profiles", (await count("jordan", "select * from profiles")) === 3);
+check("Coaches see other staff names", (await count("ella", `select * from profiles where id='${ids.phil}'`)) === 1);
+check("...but not other coaches' clients", (await count("ella", `select * from profiles where id='${ids.dana}'`)) === 0);
+const settingsCopy = (await as("alyssa", `select copy_diet_plan(id) id from diet_plans where client_id='${J}' and status='live'`)).rows[0].id;
+const s = (await db.query(`select goal, protein_per_lb::float p from diet_plans where id=$1`, [settingsCopy])).rows[0];
+check("A new diet version keeps the calculator settings", s.goal === "both" && s.p === 0.9, JSON.stringify(s));
+await db.query(`delete from diet_plans where id=$1`, [settingsCopy]);
+check("Arthur removes the assistant", !(await rejects("arthur", `update profiles set assistant_coach_id=null where id='${J}'`)));
+check("After: Alyssa can't see Jordan's check-ins", (await count("alyssa", `select * from check_ins where client_id='${J}'`)) === 0);
+check("Coach or admin saves Jordan's sex, birth date and height", !(await rejects("ella", `update clients set sex='male', birth_date='1995-04-02', height_in=70 where id='${J}'`)));
+check("Height must be sensible", !!(await rejects("ella", `update clients set height_in=7 where id='${J}'`)));
+
 console.log("\nAdmins");
 check("Arthur sees all 5 clients", (await count("arthur", "select * from clients")) === 5);
 check("Arthur sees every check-in", (await count("arthur", "select * from check_ins")) === (await db.query("select count(*)::int n from check_ins")).rows[0].n);

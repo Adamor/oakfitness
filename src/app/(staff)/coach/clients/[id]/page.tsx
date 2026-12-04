@@ -16,7 +16,7 @@ type Client = {
   start_date: string | null;
   initial_goals: string | null;
   injuries: string | null;
-  profile: { full_name: string | null; email: string; coach_id: string | null } | null;
+  profile: { full_name: string | null; email: string; coach_id: string | null; assistant_coach_id: string | null } | null;
   check_ins: {
     id: string;
     week: number;
@@ -36,14 +36,15 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   const { data: c, error } = await supabase
     .from("clients")
     .select(
-      "id, status, start_date, initial_goals, injuries, profile:profiles!clients_id_fkey(full_name, email, coach_id), check_ins(id, week, sent_at, current_weight, previous_weight, reviewed_at)",
+      "id, status, start_date, initial_goals, injuries, profile:profiles!clients_id_fkey(full_name, email, coach_id, assistant_coach_id), check_ins(id, week, sent_at, current_weight, previous_weight, reviewed_at)",
     )
     .eq("id", id)
     .returns<Client[]>()
     .maybeSingle();
   if (error) console.error("client detail:", error.message);
   if (!c) notFound();
-  const coaches = await coachNames(supabase, [c.profile?.coach_id]);
+  const coaches = await coachNames(supabase, [c.profile?.coach_id, c.profile?.assistant_coach_id]);
+  const assistant = coaches.get(c.profile?.assistant_coach_id ?? "");
 
   const checkIns = [...c.check_ins].sort((a, b) => b.week - a.week);
 
@@ -51,7 +52,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     <>
       <StaffPageTitle
         title={c.profile?.full_name ?? c.profile?.email ?? "Client"}
-        subtitle={`Coach ${coaches.get(c.profile?.coach_id ?? "") ?? "not assigned"} · ${c.status}`}
+        subtitle={`Coach ${coaches.get(c.profile?.coach_id ?? "") ?? "not assigned"}${assistant ? ` · assistant ${assistant}` : ""} · ${c.status}`}
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <dl className="divide-y divide-oak-line self-start rounded-2xl border border-oak-line bg-white">

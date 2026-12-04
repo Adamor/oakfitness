@@ -97,8 +97,6 @@ const excelDate = (ymd: string) => {
   const [y, m, d] = ymd.slice(0, 10).split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d));
 };
-const longDate = (ymd: string) =>
-  excelDate(ymd).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
 const easternYmd = (iso: string) =>
   new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 /** "- line" for each line, the template's bullet style. */
@@ -135,12 +133,21 @@ function fillOverview(ws: ExcelJS.Worksheet, d: ExportData) {
   const i = d.intake;
   const planDate = d.diet?.live_from ?? d.program?.live_from ?? d.today;
   const set = (addr: string, v: string | null) => (ws.getCell(addr).value = v ?? null);
-  set("A11", longDate(planDate));
+  // Column A is narrow and the cells to its right are merged, so a long date
+  // gets cut off. Real dates, short format, under the "Date:" label.
+  const setDate = (addr: string, ymd: string | null) => {
+    const c = ws.getCell(addr);
+    c.value = ymd ? excelDate(ymd) : null;
+    c.numFmt = "m/d/yyyy";
+    c.alignment = { ...c.alignment, horizontal: "left", shrinkToFit: true };
+  };
+  ws.getColumn(1).width = Math.max(ws.getColumn(1).width ?? 0, 16);
+  setDate("A11", planDate);
   set("D14", dashes(i?.primary_goal ?? d.client.initialGoals));
   set("D16", dashes(i?.injuries_considerations ?? d.client.injuries));
   set("D18", dashes(i?.program_thoughts));
   set("D20", dashes(i?.summary));
-  set("A23", i ? longDate(i.assessed_on) : null);
+  setDate("A23", i?.assessed_on ?? null);
   set("D24", dashes(i?.body_composition_notes));
   set("D28", dashes(i?.mobility_summary));
   // Each result sits on the line under its label (D31 → D32, …).
