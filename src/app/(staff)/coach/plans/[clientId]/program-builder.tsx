@@ -34,7 +34,7 @@ export function ProgramBuilder({
   entries: Entry[];
   liveName: string | null;
 }) {
-  const { supabase, run, status } = useSaver();
+  const { supabase, run, status, flush } = useSaver();
   const [program, setProgram] = useState(initialProgram);
   const [days, setDays] = useState(initialDays);
   const [dayId, setDayId] = useState<string | null>(initialDays[0]?.id ?? null);
@@ -114,7 +114,7 @@ export function ProgramBuilder({
           </div>
           <SaveStatus status={status} />
         </div>
-        <VersionBar kind="program" clientId={clientId} id={program.id} status={initialProgram.status} liveFrom={program.live_from} liveName={liveName} />
+        <VersionBar kind="program" clientId={clientId} id={program.id} status={initialProgram.status} liveFrom={program.live_from} liveName={liveName} flush={flush} />
 
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="rounded-xl bg-oak-stone px-4 py-3">

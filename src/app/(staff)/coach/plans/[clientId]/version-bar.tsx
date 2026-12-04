@@ -15,6 +15,7 @@ export function VersionBar({
   status,
   liveFrom,
   liveName,
+  flush,
 }: {
   kind: Kind;
   clientId: string;
@@ -23,16 +24,23 @@ export function VersionBar({
   liveFrom: string | null;
   /** When editing a draft: the version the client sees right now. */
   liveName: string | null;
+  /** Saves the field being edited and waits for all saves to finish. */
+  flush: () => Promise<boolean>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const act = (fn: () => Promise<{ ok: boolean; error?: string; message?: string }>) =>
+  const unsaved = `Some changes didn't save, so nothing was sent. Check your connection and try again.`;
+  const act = (fn: () => Promise<{ ok: boolean; error?: string; message?: string }>, needsSaved = false) =>
     start(async () => {
       setError(null);
       setNotice(null);
+      if (needsSaved && !(await flush())) {
+        setError(unsaved);
+        return;
+      }
       const res = await fn();
       if (!res.ok) setError(res.error ?? "Something went wrong.");
       else if (res.message) setNotice(res.message);
@@ -87,7 +95,29 @@ export function VersionBar({
             <button
               type="button"
               disabled={pending}
-              onClick={() => act(() => sendToClient(kind, id, clientId))}
+              onClick={() =>
+                start(async () => {
+                  setError(null);
+                  setNotice(null);
+                  if (!(await flush())) {
+                    setError("Some changes didn't save. Check your connection and try again.");
+                    return;
+                  }
+                  const time = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+                  setNotice(
+                    `Draft saved at ${time}. ${liveName ? `The client still sees "${liveName}"` : "The client can't see it"} until you send it.`,
+                  );
+                })
+              }
+              className="rounded-xl border border-oak-olive bg-white px-4 py-2 font-semibold text-oak-olive hover:bg-oak-sage-light/30 disabled:opacity-60"
+              title="Saves everything on this draft. The client doesn't see it until you send it."
+            >
+              Save draft
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => act(() => sendToClient(kind, id, clientId), true)}
               className="rounded-xl bg-oak-olive px-4 py-2 font-semibold text-white hover:bg-oak-olive/90 disabled:opacity-60"
             >
               {pending ? "Sending…" : "Save + send to client"}
